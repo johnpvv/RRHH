@@ -135,17 +135,17 @@ public class ClassPDF
                 titulo.SpacingAfter = 4f;
                 celdaTexto.AddElement(titulo);
             }
-            if (!string.IsNullOrWhiteSpace(Subtitulo))
-            {
-                Paragraph subtitulo = new Paragraph(Subtitulo, FontFactory.GetFont(FontFactory.HELVETICA, 9f, Font.NORMAL));
-                subtitulo.SpacingAfter = 4f;
-                celdaTexto.AddElement(subtitulo);
-            }
             if (!string.IsNullOrWhiteSpace(SubtituloNeg))
             {
                 Paragraph subtitulo1 = new Paragraph(SubtituloNeg, FontFactory.GetFont(FontFactory.HELVETICA, 9f, Font.BOLD));
                 subtitulo1.SpacingAfter = 4f;
                 celdaTexto.AddElement(subtitulo1);
+            }
+            if (!string.IsNullOrWhiteSpace(Subtitulo))
+            {
+                Paragraph subtitulo = new Paragraph(Subtitulo, FontFactory.GetFont(FontFactory.HELVETICA, 9f, Font.NORMAL));
+                subtitulo.SpacingAfter = 4f;
+                celdaTexto.AddElement(subtitulo);
             }
             if (MostrarFecha)
             {
