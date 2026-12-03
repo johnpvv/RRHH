@@ -18,6 +18,18 @@
         function guardarScroll() {
             sessionStorage.setItem('scrollMarcas', window.scrollY);
         }
+
+        var pdfEnProceso = false;
+        function iniciarExportacionPDF(boton) {
+            // Evitar múltiples clics
+            if (pdfEnProceso) {
+                return false;
+            }
+            pdfEnProceso = true;
+            boton.style.opacity = "0.5";
+            // No deshabilitamos físicamente el botón. Dejamos que WebForms ejecute el postback.
+            return true;
+        }
         window.addEventListener('load', function () {
             var p = sessionStorage.getItem('scrollMarcas');
             if (p) {
@@ -106,7 +118,6 @@
                     DataKeyNames="ID_SELECCION"
                     EmptyDataText="No se han encontrado registros con los filtros aplicados"
                     EmptyDataRowStyle-CssClass="textoEmpty"
-                    OnSelectedIndexChanged="dgTrabajadores_SelectedIndexChanged"
                     OnPageIndexChanging="dgTrabajadores_PageIndexChanging"
                     AllowSorting="True"
                     OnSorting="dgTrabajadores_Sorting">
@@ -121,19 +132,6 @@
                         <asp:BoundField DataField="CANT_MARCAS_OTRO_CENTRO" HeaderText="Cant. Marcas en Otros Centros" SortExpression="CANT_MARCAS_OTRO_CENTRO" ItemStyle-Font-Bold="true" HeaderStyle-Width="100px" />
                         <asp:BoundField DataField="ANOMALIA_CENTRO" HeaderText="Marcas en diferentes Centros" SortExpression="ANOMALIA_CENTRO" ItemStyle-Font-Bold="true" HeaderStyle-Width="100px" />
                         <asp:BoundField DataField="ESTADO_RRHH" HeaderText="Estado" SortExpression="ESTADO_RRHH" />
-                        <asp:TemplateField HeaderText="Revisar">
-                            <ItemTemplate>
-                                <asp:ImageButton
-                                    ID="btn_Revisar"
-                                    runat="server"
-                                    ImageUrl="~/imagenes/check.png"
-                                    CommandName="Select"
-                                    ToolTip="Revisar marcas"
-                                    OnClientClick="mostrarSpinner();" />
-                            </ItemTemplate>
-                            <HeaderStyle Width="60px" CssClass="textoGridBoldLeft" />
-                            <ItemStyle Width="60px" HorizontalAlign="Center" VerticalAlign="Middle" />
-                        </asp:TemplateField>
                     </Columns>
                     <PagerStyle CssClass="GridPager" HorizontalAlign="Center" />
                     <SelectedRowStyle BackColor="#D1DDF1" Font-Bold="True" ForeColor="#333333" />
@@ -149,7 +147,8 @@
                     runat="server"
                     Text="Generar PDF Detalle Cálculo"
                     CssClass="BotonPortalAmarillo"
-                    OnClick="btnExportarPDFLista_Click" />
+                    OnClick="btnExportarPDFLista_Click" 
+                    OnClientClick="return iniciarExportacionPDF(this);"/>
             </div>
         </div>
         <br />

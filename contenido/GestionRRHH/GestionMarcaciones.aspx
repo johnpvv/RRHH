@@ -26,6 +26,17 @@
         function guardarScroll() {
             sessionStorage.setItem('scrollMarcas', window.scrollY);
         }
+        var pdfEnProceso = false;
+        function iniciarExportacionPDF(boton) {
+            // Evitar múltiples clics
+            if (pdfEnProceso) {
+                return false;
+            }
+            pdfEnProceso = true;
+            boton.style.opacity = "0.5";
+            // No deshabilitamos físicamente el botón. Dejamos que WebForms ejecute el postback.
+            return true;
+        }
         window.addEventListener('load', function () {
             var p = sessionStorage.getItem('scrollMarcas');
             if (p) {
@@ -150,14 +161,15 @@
             <div class="botones-form">
                 <asp:Button ID="btnExportarTrab"
                     runat="server"
-                    Text="Exportar Excel"
+                    Text="Exportar Listado a Excel"
                     CssClass="BotonPortalVerde"
                     OnClick="btnExportarTrab_Click" />
                 <asp:Button ID="btnExportarPDFLista"
                     runat="server"
-                    Text="Generar PDF Detalle Cálculo"
+                    Text="Exportar Listado a PDF"
                     CssClass="BotonPortalAmarillo"
-                    OnClick="btnExportarPDFLista_Click" />
+                    OnClick="btnExportarPDFLista_Click"
+                    OnClientClick="return iniciarExportacionPDF(this);"/>
             </div>
         </div>
         <br />

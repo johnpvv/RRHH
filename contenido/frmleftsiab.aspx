@@ -28,8 +28,8 @@
 
                         <asp:TreeNode Expanded="False" SelectAction="Expand" ImageUrl="~/imagenes/menu/compras.png" Text="Reportes" Value="Reportes" ToolTip="Reportes">
                             <asp:TreeNode Expanded="False" SelectAction="Expand" ImageUrl="~/imagenes/menu/compras.png" Text="Marcaciones" Value="Marcas" ToolTip="Marcas">
-                                <asp:TreeNode NavigateUrl="~/contenido/Reportes/RepMarcaCentro.aspx" Target="main" ImageUrl="~/imagenes/menu/ajustesunidadoperativa.png" Text="Marcas <br> Por Centro" ToolTip="Marcaciones" Value="RPT_MARCA"></asp:TreeNode>
                                 <asp:TreeNode NavigateUrl="~/contenido/Reportes/RepMarcaTrabajadores.aspx" Target="main" ImageUrl="~/imagenes/menu/ajustesunidadoperativa.png" Text="Detalle Marcas <br> Trabajadores" ToolTip="Marcaciones" Value="RPT_MARCA"></asp:TreeNode>
+                                <asp:TreeNode NavigateUrl="~/contenido/Reportes/RepMarcaCentro.aspx" Target="main" ImageUrl="~/imagenes/menu/ajustesunidadoperativa.png" Text="Marcas <br> Por Centro" ToolTip="Marcaciones" Value="RPT_MARCA"></asp:TreeNode>                                
                             </asp:TreeNode>
                         </asp:TreeNode>
 

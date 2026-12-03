@@ -895,7 +895,52 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
     {
         generaPDFLista();
     }
-    private void generaPDFLista()
+    private void generaPDFLista()//para benerar lista desde el grid
+    {
+        rlj.ls_mes = this.ddlMes.SelectedValue;
+        rlj.ls_anio = this.ddlAnio.SelectedValue;
+        rlj.ls_nombre = this.txtBuscarTrab.Text.Trim();
+        rlj.ls_unidad = this.ddlCentro.SelectedValue;
+        if (string.IsNullOrEmpty(ddlCentro.SelectedValue) || ddlCentro.SelectedValue == "0")
+        {
+            mens.mensaje(Page, "Debe seleccionar un centro antes de exportar los Datos.");
+            return;
+        }
+        DataSet ds = rlj.mfBuscarTrabajadoresMarcas();
+        if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
+        {
+            mens.mensaje(Page, "No existen datos para exportar.");
+            return;
+        }
+        //setear variables para informe
+        pdf.Titulo = "Listado de Trabajadores con Marcaciones";
+        pdf.Subtitulo = "Período: " + ddlMes.SelectedItem + " " + ddlAnio.SelectedValue;
+
+        // Configuración del informe
+        pdf.MostrarFecha = true;
+        pdf.MostrarNumeracion = true;
+        pdf.OrientacionHorizontal = false;
+        pdf.MargenInferior = 35f;
+
+        // Columnas a excluir
+        pdf.ColumnasExcluir.Add("IDUSUARIO");
+        pdf.ColumnasExcluir.Add("RUT");
+        pdf.ColumnasExcluir.Add("DV");
+        pdf.ColumnasExcluir.Add("ID_SELECCION");
+        pdf.ColumnasExcluir.Add("CODIGO_EMP_RELOJ");
+
+        // Ancho columnas
+        pdf.AnchosColumnas.Add("NOMBRE", 25f);
+        pdf.AnchosColumnas.Add("ESTADO_RRHH", 20f);
+        pdf.AnchosColumnas.Add("RUT_C", 15f);
+
+        pdf.InformacionAdNeg.Add("Favor verificar bien las marcas de cada trabajador antes de generar los cálculos");
+
+        // Generar PDF
+        pdf.ExportarDataTable(Response, ds.Tables[0], "Listado_Trab_marca_" + ddlMes.SelectedValue + "_" + ddlAnio.SelectedValue);
+
+    }
+    private void generaPDFLista1()//generar reporte completo de detalle con iteracion por trabajador
     {
         // Limpiar colecciones para evitar acumular datos de exportaciones anteriores
         pdf.TablasAdicionales.Clear();
@@ -907,15 +952,34 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
 
         List<string> trabajadoresConError = new List<string>();
         bool hayDatos = false;
+        int i = 1;
 
-        // Recorrer trabajadores del GridView
-        foreach (GridViewRow fila in dgTrabajadores.Rows)
+        rlj.ls_mes = this.ddlMes.SelectedValue;
+        rlj.ls_anio = this.ddlAnio.SelectedValue;
+        rlj.ls_nombre = this.txtBuscarTrab.Text.Trim();
+        rlj.ls_unidad = this.ddlCentro.SelectedValue;
+        if (string.IsNullOrEmpty(ddlCentro.SelectedValue) || ddlCentro.SelectedValue == "0")
         {
-            string iduser = dgTrabajadores.DataKeys[fila.RowIndex].Values["ID_SELECCION"].ToString();
+            mens.mensaje(Page, "Debe seleccionar un centro antes de exportar los Datos.");
+            return;
+        }
+        DataSet ds = rlj.mfBuscarTrabajadoresMarcas();
+        if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
+        {
+            mens.mensaje(Page, "No existen datos para exportar.");
+            return;
+        }
+
+        foreach (DataRow fila in ds.Tables[0].Rows)
+        {
+            string iduser = Convert.ToString(fila["ID_SELECCION"]);
 
             // Solo trabajadores registrados en RR.HH.
             if (!iduser.StartsWith("U:"))
                 continue;
+
+            string rut = Convert.ToString(fila["RUT_C"]);
+            string nombre = Convert.ToString(fila["NOMBRE"]);
 
             rlj.ls_rut = usr.mfDevuelveRut(iduser.Substring(2));
             rlj.ls_mes = ddlMes.SelectedValue;
@@ -923,26 +987,22 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
 
             try
             {
-                DataSet ds = rlj.mfCalcularHorasTrabajador();
-                if (ds == null || ds.Tables.Count < 2 || ds.Tables[0].Rows.Count == 0)
+                DataSet ds1 = rlj.mfCalcularHorasTrabajador();
+                if (ds1 == null || ds1.Tables.Count < 2 || ds1.Tables[0].Rows.Count == 0)
                     continue;
 
-                string nombre = System.Web.HttpUtility.HtmlDecode(fila.Cells[2].Text);
-                string rut = System.Web.HttpUtility.HtmlDecode(fila.Cells[0].Text);
-                pdf.TablasAdicionales.Add(ds.Tables[0]);
-                pdf.TitulosTablasAdicionales.Add("Detalle diario: " + nombre + " - RUT: " + rut);
+                pdf.TablasAdicionales.Add(ds1.Tables[0]);
+                pdf.TitulosTablasAdicionales.Add(i + ".1) Detalle diario: " + nombre + " - RUT: " + rut);
 
-                pdf.TablasAdicionales.Add(ds.Tables[1]);
-                pdf.TitulosTablasAdicionales.Add("Resumen del Período: " + nombre + " - RUT: " + rut);
+                pdf.TablasAdicionales.Add(ds1.Tables[1]);
+                pdf.TitulosTablasAdicionales.Add(i + ".2) Resumen del Período: " + nombre + " - RUT: " + rut);
 
                 hayDatos = true;
+                i++;
             }
             catch (Exception ex)
             {
-                string nombre = System.Web.HttpUtility.HtmlDecode(fila.Cells[2].Text);
-                string rut = System.Web.HttpUtility.HtmlDecode(fila.Cells[0].Text);
-
-                trabajadoresConError.Add(nombre + " - " + rut + ": " + ex.Message);
+                trabajadoresConError.Add("- " + nombre + " - " + rut + ": " + ex.Message);
                 continue;
             }
         }
@@ -969,6 +1029,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
         pdf.MostrarNumeracion = true;
         pdf.OrientacionHorizontal = true;
         pdf.MostrarTablaPrincipal = false;//para ocultar tabla de detalle principal, y dejar listado por trabajador
+        pdf.MargenInferior = 35f;
 
         // Columnas a excluir
         pdf.ColumnasExcluir.Add("IDUSUARIO");

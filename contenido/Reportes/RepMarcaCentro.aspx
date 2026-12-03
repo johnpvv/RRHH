@@ -15,6 +15,23 @@
                 spinner.style.display = 'flex';
             }
         }
+
+        var pdfEnProceso = false;
+        function iniciarExportacionPDF(boton) {
+
+            // Evitar múltiples clics
+            if (pdfEnProceso) {
+                return false;
+            }
+
+            pdfEnProceso = true;
+
+            // Informar al usuario
+            boton.style.opacity = "0.5";
+
+            // No deshabilitamos físicamente el botón. Dejamos que WebForms ejecute el postback.
+            return true;
+        }
     </script>
 </head>
 <body>
@@ -135,7 +152,7 @@
                         EmptyDataRowStyle-CssClass="textoEmpty"
                         OnPageIndexChanging="dgReporte_PageIndexChanging">
                         <Columns>
-                            <%--                        <asp:BoundField DataField="N°"
+                            <%--<asp:BoundField DataField="N°"
                             HeaderText="N°"
                             ItemStyle-Width="60px" />--%>
                             <asp:BoundField DataField="RUT"
@@ -150,14 +167,15 @@
                                 ItemStyle-Width="150px" />
                             <asp:BoundField DataField="Tipo de marca"
                                 HeaderText="Tipo de marca"
-                                ItemStyle-Width="120px" />
+                                ItemStyle-Width="120px"
+                                ItemStyle-Font-Bold="true" />
                             <asp:BoundField DataField="Centro"
                                 HeaderText="Centro" />
                             <asp:BoundField DataField="Reloj"
                                 HeaderText="Reloj"
                                 ItemStyle-Width="70px" />
-                            <asp:BoundField DataField="Código reloj"
-                                HeaderText="Código reloj"
+                            <asp:BoundField DataField="Código en reloj"
+                                HeaderText="Código en reloj"
                                 ItemStyle-Width="110px" />
                             <asp:BoundField DataField="Observaciones"
                                 HeaderText="Observaciones" />
@@ -172,16 +190,18 @@
                 </div>
                 <div class="botones-form">
                     <asp:Button ID="btnExportarExcel" runat="server"
-                        Text="Exportar Excel"
+                        Text="Exportar Reporte Excel"
                         CssClass="BotonPortalVerde"
                         OnClick="btnExportarExcel_Click" />
                     <asp:Button ID="btnExportarPDF" runat="server"
-                        Text="Exportar PDF"
+                        Text="Exportar Reporte PDF"
                         CssClass="BotonPortalAmarillo"
-                        OnClick="btnExportarPDF_Click" />
+                        OnClick="btnExportarPDF_Click"
+                        OnClientClick="return iniciarExportacionPDF(this);" />
                 </div>
             </div>
         </asp:Panel>
+        <br />
         <div id="spinnerCarga" class="spinner-overlay"
             style="display: none;">
             <div class="spinner"></div>

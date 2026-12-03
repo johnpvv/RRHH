@@ -25,7 +25,7 @@ public partial class contenido_Reportes_RepMarcaCentro : System.Web.UI.Page
             CargarMeses();
             CargarAnios();
             CargarCentrosAdmin();
-            //InicializarRelojAdmin();
+            CargarRelojesCentro();
             ddlOrden.SelectedValue = "FECHA";
             dgReporte.DataSource = null;
             dgReporte.DataBind();
@@ -201,6 +201,7 @@ public partial class contenido_Reportes_RepMarcaCentro : System.Web.UI.Page
     {
         dgReporte.DataSource = null;
         dgReporte.DataBind();
+        dgReporte.PageIndex = 0;
         pnlResultado.Visible = false;
     }
 
@@ -225,25 +226,16 @@ public partial class contenido_Reportes_RepMarcaCentro : System.Web.UI.Page
     protected void btnLimpiar_Click(object sender, EventArgs e)
     {
         LimpiarMensaje();
-
         txtRut.Text = "";
         txtNombre.Text = "";
         txtCodigoReloj.Text = "";
-
-        if (ddlCentro.Items.FindByValue("0") != null)
-            ddlCentro.SelectedValue = "0";
-
         ddlMes.SelectedValue = DateTime.Now.Month.ToString();
         ddlAnio.SelectedValue = DateTime.Now.Year.ToString();
         ddlOrden.SelectedValue = "FECHA";
-        if (ddlReloj.Items.FindByValue("0") != null)
-            ddlReloj.SelectedValue = "0";
-
-        Session["dtRepMarcaCentro"] = null;
-        dgReporte.DataSource = null;
-        dgReporte.DataBind();
-        dgReporte.PageIndex = 0;
+        CargarCentrosAdmin();
+        CargarRelojesCentro();
         lblTotal.Text = "0";
+        VaciarGrid();
     }
     #endregion
     #region Exportar Excel
@@ -306,11 +298,12 @@ public partial class contenido_Reportes_RepMarcaCentro : System.Web.UI.Page
             //configurar ancho columnas
             pdf.AnchosColumnas.Add("Trabajador", 30f);
             pdf.AnchosColumnas.Add("Observaciones", 24f);
-            pdf.AnchosColumnas.Add("Fecha y hora", 14f);
-            pdf.AnchosColumnas.Add("RUT", 16f);
-            pdf.AnchosColumnas.Add("Código reloj", 16f);
+            pdf.AnchosColumnas.Add("Fecha y hora", 15f);
+            pdf.AnchosColumnas.Add("RUT", 17f);
+            pdf.AnchosColumnas.Add("Código en reloj", 16f);
             pdf.AnchosColumnas.Add("Centro", 25f);
-            pdf.AnchosColumnas.Add("Marca en otro centro", 11f);
+            pdf.AnchosColumnas.Add("Reloj", 20f);
+            pdf.AnchosColumnas.Add("Marca en otro centro", 12f);
 
             //generar nombre archivo y descargar
             pdf.ExportarDataTable(Response, dt, "Reporte_Marcas_" + ddlMes.SelectedValue + "_" + ddlAnio.SelectedValue);

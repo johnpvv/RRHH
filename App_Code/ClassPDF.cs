@@ -188,20 +188,6 @@ public class ClassPDF
                 }
             }
             // INFORMACIÓN ADICIONAL
-            if (InformacionAdicional != null)
-            {
-                Font fuenteInfo = FontFactory.GetFont(FontFactory.HELVETICA, 10f, Font.NORMAL,BaseColor.BLACK);
-
-                foreach (string informacion in InformacionAdicional)
-                {
-                    if (!string.IsNullOrWhiteSpace(informacion))
-                    {
-                        Paragraph parrafo = new Paragraph(informacion, fuenteInfo);
-                        parrafo.SpacingBefore = 5f;
-                        documento.Add(parrafo);
-                    }
-                }
-            }
             if (InformacionAdNeg != null)
             {
                 Font fuenteInfo = FontFactory.GetFont(FontFactory.HELVETICA, 10f, Font.BOLD, BaseColor.BLACK);
@@ -216,6 +202,20 @@ public class ClassPDF
                     }
                 }
             }
+            if (InformacionAdicional != null)
+            {
+                Font fuenteInfo = FontFactory.GetFont(FontFactory.HELVETICA, 10f, Font.NORMAL,BaseColor.BLACK);
+
+                foreach (string informacion in InformacionAdicional)
+                {
+                    if (!string.IsNullOrWhiteSpace(informacion))
+                    {
+                        Paragraph parrafo = new Paragraph(informacion, fuenteInfo);
+                        parrafo.SpacingBefore = 5f;
+                        documento.Add(parrafo);
+                    }
+                }
+            }            
             documento.Close();
             response.Clear();
             response.Buffer = true;

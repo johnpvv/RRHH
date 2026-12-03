@@ -96,34 +96,78 @@ public partial class contenido_Reportes_RepMarcaTrabajadores : System.Web.UI.Pag
     #endregion
 
     #region cargar Marcas total
+    //private void CargarTrabajadoresMarcas()
+    //{
+    //    rlj.ls_mes = this.ddlMes.SelectedValue;
+    //    rlj.ls_anio = this.ddlAnio.SelectedValue;
+    //    rlj.ls_nombre = this.txtBuscarTrab.Text.Trim();
+    //    rlj.ls_unidad = this.ddlCentro.SelectedValue;
+    //    // Validar que se haya seleccionado un centro
+    //    if (string.IsNullOrEmpty(ddlCentro.SelectedValue) || ddlCentro.SelectedValue == "0")
+    //    {
+    //        mens.mensaje(Page, "Debe seleccionar un centro antes de buscar las marcaciones.");
+    //        return;
+    //    }
+    //    DataSet ds = rlj.mfBuscarTrabajadoresMarcas();
+    //    if (ds != null && ds.Tables.Count > 0)
+    //    {
+    //        DataView dv = ds.Tables[0].DefaultView;
+    //        dv.Sort = OrdenTrabajadores;
+    //        dgTrabajadores.DataSource = dv;
+    //        dgTrabajadores.DataBind();
+    //        lblTotalTrab.Text = ds.Tables[0].Rows.Count.ToString();
+    //        //divDetalleMarcas.Visible = false;
+    //    }
+    //    else
+    //    {
+    //        dgTrabajadores.DataSource = null;
+    //        dgTrabajadores.DataBind();
+    //        //divDetalleMarcas.Visible = false;
+    //    }
+    //}
     private void CargarTrabajadoresMarcas()
     {
-        rlj.ls_mes = this.ddlMes.SelectedValue;
-        rlj.ls_anio = this.ddlAnio.SelectedValue;
-        rlj.ls_nombre = this.txtBuscarTrab.Text.Trim();
-        rlj.ls_unidad = this.ddlCentro.SelectedValue;
-        // Validar que se haya seleccionado un centro
         if (string.IsNullOrEmpty(ddlCentro.SelectedValue) || ddlCentro.SelectedValue == "0")
         {
             mens.mensaje(Page, "Debe seleccionar un centro antes de buscar las marcaciones.");
             return;
         }
-        DataSet ds = rlj.mfBuscarTrabajadoresMarcas();
-        if (ds != null && ds.Tables.Count > 0)
+
+        DataTable dt = ObtenerTrabajadoresMarcas();
+
+        if (dt != null && dt.Rows.Count > 0)
         {
-            DataView dv = ds.Tables[0].DefaultView;
-            dv.Sort = OrdenTrabajadores;
-            dgTrabajadores.DataSource = dv;
+            dgTrabajadores.DataSource = dt;
             dgTrabajadores.DataBind();
-            lblTotalTrab.Text = ds.Tables[0].Rows.Count.ToString();
-            //divDetalleMarcas.Visible = false;
+
+            lblTotalTrab.Text = dt.Rows.Count.ToString();
         }
         else
         {
             dgTrabajadores.DataSource = null;
             dgTrabajadores.DataBind();
-            //divDetalleMarcas.Visible = false;
+
+            lblTotalTrab.Text = "0";
         }
+    }
+    private DataTable ObtenerTrabajadoresMarcas()
+    {
+        rlj.ls_mes = this.ddlMes.SelectedValue;
+        rlj.ls_anio = this.ddlAnio.SelectedValue;
+        rlj.ls_nombre = this.txtBuscarTrab.Text.Trim();
+        rlj.ls_unidad = this.ddlCentro.SelectedValue;
+
+        DataSet ds = rlj.mfBuscarTrabajadoresMarcas();
+
+        if (ds != null && ds.Tables.Count > 0)
+        {
+            DataView dv = ds.Tables[0].DefaultView;
+            dv.Sort = OrdenTrabajadores;
+
+            return dv.ToTable();
+        }
+
+        return new DataTable();
     }
     private string OrdenTrabajadores
     {
@@ -158,11 +202,7 @@ public partial class contenido_Reportes_RepMarcaTrabajadores : System.Web.UI.Pag
     {
         CargarTrabajadoresMarcas();
     }
-    protected void dgTrabajadores_SelectedIndexChanged(object sender, EventArgs e)
-    {
-        //CargarMarcasTrabajador();
-        //CargarCentrosMarca();
-    }
+
     protected void dgTrabajadores_PageIndexChanging(object sender, GridViewPageEventArgs e)
     {
         dgTrabajadores.PageIndex = e.NewPageIndex;
@@ -190,196 +230,9 @@ public partial class contenido_Reportes_RepMarcaTrabajadores : System.Web.UI.Pag
 
         excel.Exportar(ds, "Trabajadores_marcacion_Gral");
     }
-
-
-    protected void btnExportarMarcas_Click(object sender, EventArgs e)
-    {
-        string idSeleccion = dgTrabajadores.SelectedDataKey.Values["ID_SELECCION"].ToString();
-        rlj.ls_mes = ddlMes.SelectedValue;
-        rlj.ls_anio = ddlAnio.SelectedValue;
-        rlj.ls_iduser = "";
-        rlj.ls_iduserreloj = "";
-        if (idSeleccion.StartsWith("U:"))
-        {
-            rlj.ls_iduser = idSeleccion.Substring(2);
-        }
-        else if (idSeleccion.StartsWith("R:"))
-        {
-            rlj.ls_iduserreloj = idSeleccion.Substring(2);
-        }
-        DataSet ds = rlj.mfBuscarMarcasTrabajador();
-        if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
-        {
-            mens.mensaje(Page, "No existen datos para exportar.");
-            return;
-        }
-        //excluir columnas
-        excel.ColumnasExcluir.Add("IDMARCACION");
-        excel.ColumnasExcluir.Add("IDRELOJ");
-        excel.ColumnasExcluir.Add("TIPO_MARCA");
-        excel.ColumnasExcluir.Add("TIPO_CARGA");
-        excel.ColumnasExcluir.Add("HORA");
-
-        //solo formato hora
-        excel.ColumnasSoloHora.Add("F_H_MARCA");
-        excel.ColumnasSoloFecha.Add("FECHA");
-
-        excel.Exportar(ds, "Trabajador_marcacion_Detalle");
-    }
-
-    protected void btnExportarCalcExcel_Click(object sender, EventArgs e)
-    {
-        string iduser = dgTrabajadores.SelectedDataKey.Values["ID_SELECCION"].ToString();
-        if (!iduser.StartsWith("U:"))
-        {
-            mens.mensaje(Page, "El Trabajador no está registrado en sistema WEB RR.HH, no se puede continuar...");
-            return;
-        }
-        rlj.ls_rut = usr.mfDevuelveRut(iduser.Substring(2));
-        rlj.ls_mes = ddlMes.SelectedValue;
-        rlj.ls_anio = ddlAnio.SelectedValue;
-
-        DataSet ds = rlj.mfCalcularHorasTrabajador();
-        if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
-        {
-            mens.mensaje(Page, "No existen datos para exportar.");
-            return;
-        }
-
-        //excluir columnas
-        excel.ColumnasExcluir.Add("IDUSUARIO");
-        excel.ColumnasExcluir.Add("IDTURNOS");
-        excel.ColumnasExcluir.Add("EXIGE_JORNADA");
-
-        //solo formato hora
-        excel.ColumnasSoloHora.Add("HORA_ENTRADA_TURNO");
-        excel.ColumnasSoloHora.Add("HORA_SALIDA_TURNO");
-        excel.ColumnasSoloHora.Add("ENTRADA_REAL");
-        excel.ColumnasSoloHora.Add("SALIDA_REAL");
-        excel.ColumnasSoloFecha.Add("FECHA");
-
-        excel.Exportar(ds.Tables[0], "calculo_trab_" + ddlMes.SelectedValue + "_" + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[0].Text));
-    }
     #endregion
 
     #region PDF
-    protected void btnExportarPDF_Click(object sender, EventArgs e)
-    {
-        string idSeleccion = dgTrabajadores.SelectedDataKey.Values["ID_SELECCION"].ToString();
-        rlj.ls_mes = ddlMes.SelectedValue;
-        rlj.ls_anio = ddlAnio.SelectedValue;
-        rlj.ls_iduser = "";
-        rlj.ls_iduserreloj = "";
-        if (idSeleccion.StartsWith("U:"))
-        {
-            rlj.ls_iduser = idSeleccion.Substring(2);
-        }
-        else if (idSeleccion.StartsWith("R:"))
-        {
-            rlj.ls_iduserreloj = idSeleccion.Substring(2);
-        }
-        DataSet ds = rlj.mfBuscarMarcasTrabajador();
-        if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
-        {
-            mens.mensaje(Page, "No existen datos para generar reporte.");
-            return;
-        }
-        //setear variables para informe
-        pdf.Titulo = "Listado Preliminar de Marcaciones por Trabajador";
-        pdf.Subtitulo = "Nombre: " + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[2].Text) + "\nRUT: " + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[0].Text) + "\nPeríodo: " + ddlMes.SelectedItem + " " + ddlAnio.SelectedValue;
-        pdf.OrientacionHorizontal = false;
-        pdf.MostrarFecha = true;
-        pdf.MostrarNumeracion = true;
-
-        //columnas a excluir
-        pdf.ColumnasExcluir.Add("IDMARCACION");
-        pdf.ColumnasExcluir.Add("IDRELOJ");
-        pdf.ColumnasExcluir.Add("F_H_MARCA");
-        pdf.ColumnasExcluir.Add("TIPO_MARCA");
-        pdf.ColumnasExcluir.Add("F_H_CREACION");
-        pdf.ColumnasExcluir.Add("TIPO");
-        pdf.ColumnasExcluir.Add("IDUSR");
-        pdf.ColumnasExcluir.Add("IDESTADO");
-        pdf.ColumnasExcluir.Add("TIPO_CARGA");
-
-        //configurar columnas formato fecha hora
-        pdf.ColumnasFechaHora.Add("F_H_MARCA");
-        pdf.ColumnasFechaHora.Add("HORA");
-
-        //configurar ancho columnas
-        pdf.AnchosColumnas.Add("OBSERVACIONES", 25f);
-        pdf.AnchosColumnas.Add("FECHA", 14f);
-        pdf.AnchosColumnas.Add("HORA", 13f);
-        pdf.AnchosColumnas.Add("CENTRO", 30f);
-        pdf.AnchosColumnas.Add("DIA", 13f);
-
-        //generar nombre archivo y descargar
-        pdf.ExportarDataTable(Response, ds.Tables[0], "Listado_preliminar_Marcas_" + ddlMes.SelectedValue + "_" + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[0].Text));
-    }
-    protected void btnExportarPDFHoras_Click(object sender, EventArgs e)
-    {
-        string iduser = dgTrabajadores.SelectedDataKey.Values["ID_SELECCION"].ToString();
-        if (!iduser.StartsWith("U:"))
-        {
-            mens.mensaje(Page, "El Trabajador no está registrado en sistema WEB RR.HH, no se puede continuar...");
-            return;
-        }
-        rlj.ls_rut = usr.mfDevuelveRut(iduser.Substring(2));
-        rlj.ls_mes = ddlMes.SelectedValue;
-        rlj.ls_anio = ddlAnio.SelectedValue;
-
-        DataSet ds = rlj.mfCalcularHorasTrabajador();
-        if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
-        {
-            mens.mensaje(Page, "No existen datos para generar reporte.");
-            return;
-        }
-        //setear variables para informe
-        pdf.Titulo = "Cálculo de Horas por Trabajador";
-        pdf.Subtitulo = "Nombre: " + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[2].Text) + "\nRUT: " + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[0].Text) + "\nPeríodo: " + ddlMes.SelectedItem + " " + ddlAnio.SelectedValue;
-        pdf.MostrarFecha = true;
-        pdf.MostrarNumeracion = true;
-        pdf.OrientacionHorizontal = true;
-
-        //columnas a excluir
-        pdf.ColumnasExcluir.Add("IDUSUARIO");
-        pdf.ColumnasExcluir.Add("RUT");
-        pdf.ColumnasExcluir.Add("EXIGE_JORNADA");
-        //pdf.ColumnasExcluir.Add("TIENE_TURNO");
-        pdf.ColumnasExcluir.Add("MINUTOS_TRABAJADOS");
-        pdf.ColumnasExcluir.Add("MINUTOS_ATRASO");
-        pdf.ColumnasExcluir.Add("MINUTOS_EXTRAS_DIURNAS");
-        pdf.ColumnasExcluir.Add("MINUTOS_EXTRAS_FESTIVAS");
-        pdf.ColumnasExcluir.Add("IDTURNOS");
-
-        //segunda tabla
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_TRABAJADOS");
-        pdf.ColumnasExcluir.Add("TOTAL_HORAS_TRABAJADAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_ATRASO");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS_DIURNAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS_FESTIVAS");
-
-        //configurar columnas formato fecha hora
-        pdf.ColumnasSoloHora.Add("HORA_ENTRADA_TURNO");
-        pdf.ColumnasSoloHora.Add("HORA_SALIDA_TURNO");
-        pdf.ColumnasSoloHora.Add("ENTRADA_REAL");
-        pdf.ColumnasSoloHora.Add("SALIDA_REAL");
-
-        //configurar ancho columnas
-        pdf.AnchosColumnas.Add("DIA", 15f);
-        pdf.AnchosColumnas.Add("FECHA", 18f);
-
-        // Tabla adicional: resumen
-        pdf.TablasAdicionales.Add(ds.Tables[1]);
-        pdf.TitulosTablasAdicionales.Add("Resumen del Período:");
-
-        pdf.InformacionAdicional.Add("Favor verificar bien los datos antes de generar el cálculo final.");
-
-        //generar nombre archivo y descargar
-        pdf.ExportarDataTable(Response, ds.Tables[0], "Listado_preliminar_Calculo_" + ddlMes.SelectedValue + "_" + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[0].Text));
-    }
-
     protected void btnExportarPDFLista_Click(object sender, EventArgs e)
     {
         generaPDFLista();
@@ -393,18 +246,28 @@ public partial class contenido_Reportes_RepMarcaTrabajadores : System.Web.UI.Pag
         pdf.ColumnasSoloHora.Clear();
         pdf.AnchosColumnas.Clear();
         pdf.InformacionAdicional.Clear();
-
+        int i = 1;
         List<string> trabajadoresConError = new List<string>();
         bool hayDatos = false;
 
-        // Recorrer trabajadores del GridView
-        foreach (GridViewRow fila in dgTrabajadores.Rows)
+        DataTable dtTrabajadores = ObtenerTrabajadoresMarcas();
+
+        if (dtTrabajadores == null || dtTrabajadores.Rows.Count == 0)
         {
-            string iduser = dgTrabajadores.DataKeys[fila.RowIndex].Values["ID_SELECCION"].ToString();
+            mens.mensaje(Page, "No existen trabajadores para generar el reporte.");
+            return;
+        }
+        // Recorrer trabajadores del listado
+        foreach (DataRow fila in dtTrabajadores.Rows)
+        {
+            string iduser = Convert.ToString(fila["ID_SELECCION"]);
 
             // Solo trabajadores registrados en RR.HH.
             if (!iduser.StartsWith("U:"))
                 continue;
+
+            string rut = Convert.ToString(fila["RUT_C"]);
+            string nombre = Convert.ToString(fila["NOMBRE"]);
 
             rlj.ls_rut = usr.mfDevuelveRut(iduser.Substring(2));
             rlj.ls_mes = ddlMes.SelectedValue;
@@ -416,22 +279,18 @@ public partial class contenido_Reportes_RepMarcaTrabajadores : System.Web.UI.Pag
                 if (ds == null || ds.Tables.Count < 2 || ds.Tables[0].Rows.Count == 0)
                     continue;
 
-                string nombre = System.Web.HttpUtility.HtmlDecode(fila.Cells[2].Text);
-                string rut = System.Web.HttpUtility.HtmlDecode(fila.Cells[0].Text);
                 pdf.TablasAdicionales.Add(ds.Tables[0]);
-                pdf.TitulosTablasAdicionales.Add("Detalle diario: " + nombre + " - RUT: " + rut);
+                pdf.TitulosTablasAdicionales.Add(i +".1) Detalle diario: " + nombre + " - RUT: " + rut);
 
                 pdf.TablasAdicionales.Add(ds.Tables[1]);
-                pdf.TitulosTablasAdicionales.Add("Resumen del Período: " + nombre + " - RUT: " + rut);
+                pdf.TitulosTablasAdicionales.Add(i +".2) Resumen del Período: " + nombre + " - RUT: " + rut);
 
                 hayDatos = true;
+                i++;
             }
             catch (Exception ex)
             {
-                string nombre = System.Web.HttpUtility.HtmlDecode(fila.Cells[2].Text);
-                string rut = System.Web.HttpUtility.HtmlDecode(fila.Cells[0].Text);
-
-                trabajadoresConError.Add(nombre + " - " + rut + ": " + ex.Message);
+                trabajadoresConError.Add("- "+nombre + " - " + rut + ": " + ex.Message);
                 continue;
             }
         }
@@ -443,14 +302,14 @@ public partial class contenido_Reportes_RepMarcaTrabajadores : System.Web.UI.Pag
         }
         if (trabajadoresConError.Count > 0)
         {
-            pdf.InformacionAdicional.Add("TRABAJADORES NO CALCULADOS:");
+            pdf.InformacionAdNeg.Add("TRABAJADORES NO CALCULADOS:");
             foreach (string error in trabajadoresConError)
             {
                 pdf.InformacionAdicional.Add(error);
             }
         }
         //setear variables para informe
-        pdf.Titulo = "Cálculo Masivo de Horas por Trabajador";
+        pdf.Titulo = "Reporte Detallado de Horas por Trabajador";
         pdf.Subtitulo = "Período: " + ddlMes.SelectedItem + " " + ddlAnio.SelectedValue;
 
         // Configuración del informe
@@ -458,6 +317,7 @@ public partial class contenido_Reportes_RepMarcaTrabajadores : System.Web.UI.Pag
         pdf.MostrarNumeracion = true;
         pdf.OrientacionHorizontal = true;
         pdf.MostrarTablaPrincipal = false;//para ocultar tabla de detalle principal, y dejar listado por trabajador
+        pdf.MargenInferior = 35f;
 
         // Columnas a excluir
         pdf.ColumnasExcluir.Add("IDUSUARIO");
@@ -485,8 +345,6 @@ public partial class contenido_Reportes_RepMarcaTrabajadores : System.Web.UI.Pag
         // Ancho columnas
         pdf.AnchosColumnas.Add("DIA", 15f);
         pdf.AnchosColumnas.Add("FECHA", 18f);
-
-        pdf.InformacionAdNeg.Add("Favor verificar bien los datos antes de generar el cálculo final.");
 
         // Generar PDF
         pdf.ExportarDataTable(Response, pdf.TablasAdicionales[0], "Listado_Calculo_Horas_" + ddlMes.SelectedValue + "_" + ddlAnio.SelectedValue);
