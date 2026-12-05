@@ -122,7 +122,7 @@ public class ClassTrabajadores
             "P.DV, " +
             "P.NOMBRE, " +
             "ISNULL(P.NOMBRE_SOCIAL,'') NOMBRE_SOCIAL, " +
-            "P.AP_PATERNO, " +
+            "ISNULL(P.AP_PATERNO,'') AP_PATERNO, " +
             "ISNULL(P.AP_MATERNO,'') AP_MATERNO, " +
             "P.DIRECCION, " +
             "P.FECHA_NACIMIENTO, " +

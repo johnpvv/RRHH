@@ -7,7 +7,7 @@ using System.Web;
 
 
 /// <summary>
-/// Descripción breve de ClassTurnos
+/// Clase que permite la gestion de turnos de un trabajador
 /// </summary>
 public class ClassTurnos
 {
