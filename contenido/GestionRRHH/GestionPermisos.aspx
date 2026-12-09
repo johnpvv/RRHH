@@ -58,6 +58,13 @@
                         </div>
                         <div class="filtros-grid">
                             <div class="campo">
+                                <label>Centro / Unidad:</label>
+                                <asp:DropDownList ID="ddlCentro" runat="server" CssClass="form-control"
+                                    AutoPostBack="true" Width="300px"
+                                    OnSelectedIndexChanged="ddlCentro_SelectedIndexChanged" onchange="mostrarSpinner();">
+                                </asp:DropDownList>
+                            </div>
+                            <div class="campo">
                                 <label>RUT:</label>
                                 <asp:TextBox ID="txtBuscarRut" runat="server"
                                     CssClass="form-control"
@@ -69,15 +76,17 @@
                                 <label>Trabajador:</label>
                                 <asp:TextBox ID="txtBuscarNombre" runat="server"
                                     CssClass="form-control"
-                                    Width="220px"
+                                    Width="250px"
                                     MaxLength="100"
                                     TextMode="Search" />
                             </div>
+                        </div>
+                        <div class="filtros-grid">
                             <div class="campo">
                                 <label>Tipo de permiso:</label>
                                 <asp:DropDownList ID="ddlBuscarTipo" runat="server"
                                     CssClass="form-control"
-                                    Width="200px">
+                                    Width="300px">
                                 </asp:DropDownList>
                             </div>
                             <div class="campo">
@@ -104,26 +113,23 @@
                                     <asp:ListItem Value="3">Anulados</asp:ListItem>
                                 </asp:DropDownList>
                             </div>
+                            <div class="campo">
+                                <asp:Button ID="btnBuscar" runat="server"
+                                    Text="Buscar"
+                                    CssClass="BotonPortalAzul"
+                                    OnClick="btnBuscar_Click"
+                                    OnClientClick="mostrarSpinner();" />
+                            </div>
+                            <div class="campo">
+                                <asp:Button ID="btnLimpiar" runat="server"
+                                    Text="Limpiar"
+                                    CssClass="BotonPortalGris"
+                                    CausesValidation="false"
+                                    OnClick="btnLimpiar_Click"
+                                    OnClientClick="mostrarSpinner();" />
+                            </div>
+                            <asp:Label ID="lblMensajeBusqueda" runat="server" Visible="false" />
                         </div>
-                        <div class="botones-form">
-                            <asp:Button ID="btnBuscar" runat="server"
-                                Text="Buscar"
-                                CssClass="BotonPortalAzul"
-                                OnClick="btnBuscar_Click"
-                                OnClientClick="mostrarSpinner();" />
-                            <asp:Button ID="btnLimpiar" runat="server"
-                                Text="Limpiar"
-                                CssClass="BotonPortalGris"
-                                CausesValidation="false"
-                                OnClick="btnLimpiar_Click"
-                                OnClientClick="mostrarSpinner();" />
-                            <asp:Button ID="btnNuevo" runat="server"
-                                Text="Nuevo permiso"
-                                CssClass="BotonPortalVerde"
-                                CausesValidation="false"
-                                OnClick="btnNuevo_Click" />
-                        </div>
-                        <asp:Label ID="lblMensajeBusqueda" runat="server" Visible="false" />
                     </div>
                     <br />
                     <div class="bloque">
@@ -146,23 +152,25 @@
                                 OnRowCommand="dgPermisos_RowCommand">
                                 <Columns>
                                     <asp:BoundField DataField="IDPERMISO" HeaderText="N°" />
-                                    <asp:BoundField DataField="RUT" HeaderText="RUT" />
-                                    <asp:BoundField DataField="TRABAJADOR" HeaderText="Trabajador" />
+                                    <asp:BoundField DataField="RUT_C" HeaderText="RUT" />
+                                    <asp:BoundField DataField="TRABAJADOR" HeaderText="Trabajador" ItemStyle-Font-Bold="true" />
                                     <asp:BoundField DataField="TIPO_PERMISO" HeaderText="Tipo de permiso" />
                                     <asp:BoundField DataField="FECHA_INI" HeaderText="Fecha Inicio" DataFormatString="{0:dd/MM/yyyy}" />
                                     <asp:BoundField DataField="HINICIO" HeaderText="Hora inicio" DataFormatString="{0:HH:mm}" />
                                     <asp:BoundField DataField="FECHA_FIN" HeaderText="Fecha Fin" DataFormatString="{0:dd/MM/yyyy}" />
                                     <asp:BoundField DataField="HTERMINO" HeaderText="Hora término" DataFormatString="{0:HH:mm}" />
+                                    <asp:BoundField DataField="DIAS" HeaderText="Dias" DataFormatString="{0:N}" ItemStyle-Font-Bold="true" />
                                     <asp:BoundField DataField="ESTADO" HeaderText="Estado" />
                                     <asp:TemplateField HeaderText="Acciones">
                                         <ItemTemplate>
-                                            <asp:LinkButton ID="btnEditar" runat="server"
-                                                Text="Editar"
+                                            <asp:ImageButton ID="btnEditar" runat="server"
+                                                ImageUrl="~/imagenes/edit.png" ToolTip="Editar permiso"
                                                 CommandName="EditarPermiso"
                                                 CommandArgument='<%# Eval("IDPERMISO") %>'
-                                                CausesValidation="false" />&nbsp;
-                                            <asp:LinkButton ID="btnDocumentos" runat="server"
-                                                Text="Documentos"
+                                                CausesValidation="false"
+                                                Visible='<%# PuedeEditarPermisos %>' />
+                                            <asp:ImageButton ID="btnDocumentos" runat="server"
+                                                ImageUrl="~/imagenes/document.png" ToolTip="Ver documentos"
                                                 CommandName="VerDocumentos"
                                                 CommandArgument='<%# Eval("IDPERMISO") %>'
                                                 CausesValidation="false" />
@@ -175,113 +183,254 @@
                     </div>
                 </ContentTemplate>
             </ajaxToolkit:TabPanel>
-            <ajaxToolkit:TabPanel ID="TabPanel2" runat="server" HeaderText="TabPanel2">
-                <HeaderTemplate>Agregar Permisos</HeaderTemplate>
+            <%--<ajaxToolkit:TabPanel ID="TabPanel2" runat="server" HeaderText="TabPanel2">
+                <HeaderTemplate>Agregar/Editar Permisos</HeaderTemplate>
                 <ContentTemplate>
-                    <asp:Panel ID="pnlPermiso" runat="server">
+                    <div class="bloque">
+                        <div class="titulo-seccion-violeta">
+                            <asp:Label ID="lblTituloPermiso" runat="server" Text="Registrar Permiso" />
+                        </div>
+                        <asp:HiddenField ID="hdIdPermiso" runat="server" />
+                        <div class="filtros-grid">
+                            <div class="campo">
+                                <label>RUT trabajador:</label>
+                                <asp:TextBox ID="txtRutTrabajador" runat="server"
+                                    CssClass="form-control"
+                                    Width="150px"
+                                    MaxLength="20" />
+                            </div>
+                            <div class="campo">
+                                <label>&nbsp;</label>
+                                <asp:Button ID="btnBuscarTrabajador" runat="server"
+                                    Text="Buscar trabajador"
+                                    CssClass="BotonPortalAzul"
+                                    CausesValidation="false"
+                                    OnClick="btnBuscarTrabajador_Click" />
+                            </div>
+                            <div class="campo">
+                                <label>Trabajador seleccionado:</label>
+                                <asp:Label ID="lblTrabajador" runat="server"
+                                    Text="Sin trabajador seleccionado"
+                                    Font-Bold="true" />
+                                <asp:HiddenField ID="hdIdUsuario" runat="server" />
+                            </div>
+                        </div>
+                        <div class="filtros-grid">
+                            <div class="campo">
+                                <label>Tipo de permiso:</label>
+                                <asp:DropDownList ID="ddlTipoPermiso" runat="server"
+                                    CssClass="form-control"
+                                    Width="250px">
+                                </asp:DropDownList>
+                            </div>
+                            <div class="campo">
+                                <label>Fecha:</label>
+                                <asp:TextBox ID="txtFechaPermiso" runat="server"
+                                    CssClass="form-control"
+                                    TextMode="Date"
+                                    Width="160px" />
+                            </div>
+                            <div class="campo">
+                                <label>Hora inicio:</label>
+                                <asp:TextBox ID="txtHoraInicio" runat="server"
+                                    CssClass="form-control"
+                                    TextMode="Time"
+                                    Width="140px" />
+                            </div>
+                            <div class="campo">
+                                <label>Hora término:</label>
+                                <asp:TextBox ID="txtHoraTermino" runat="server"
+                                    CssClass="form-control"
+                                    TextMode="Time"
+                                    Width="140px" />
+                            </div>
+                        </div>
+                        <div class="titulo-seccion-violeta">
+                            Documentación adjunta
+                        </div>
+                        <div class="filtros-grid">
+                            <div class="campo">
+                                <label>Archivo:</label>
+                                <div class="archivo-personalizado">
+                                    <label for="<%= fuDocumento.ClientID %>" class="btn-archivo" title="Si sube un documento, se dejará como respaldo">
+                                        <span style="font-size: 14px;">📎 Seleccionar archivo</span>
+                                    </label>
+                                    <asp:FileUpload ID="fuDocumento" runat="server"
+                                        CssClass="input-archivo-oculto"
+                                        accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg"
+                                        onchange="mostrarNombreArchivo(this);" />
+                                    <asp:Label ID="lblArchivoRespaldo" runat="server" />
+                                    <span id="nombreArchivoSeleccionado" class="nombre-archivo">Ningún archivo seleccionado</span>
+                                </div>
+                            </div>
+                            <div class="campo">
+                                <label>Descripción:</label>
+                                <asp:TextBox ID="txtDescripcionDoc" runat="server"
+                                    CssClass="form-control"
+                                    Width="250px"
+                                    MaxLength="100" />
+                            </div>
+                        </div>
+                        <div class="campo">
+                            <asp:Label ID="lblDocumentoSeleccionado" runat="server" ForeColor="Gray" />
+                        </div>
+                        <div class="botones-form">
+                            <asp:Button ID="btnGuardarPermiso" runat="server" 
+                                Text="Guardar permiso" CssClass="BotonPortalVerde"
+                                OnClick="btnGuardarPermiso_Click" 
+                                OnClientClick="mostrarSpinner();" />
+                            <asp:Button ID="btnCancelarPermiso" runat="server"
+                                Text="Cancelar"
+                                CssClass="BotonPortalGris"
+                                CausesValidation="false"
+                                OnClick="btnCancelarPermiso_Click" />
+                        </div>
+                        <asp:Label ID="lblMensajePermiso" runat="server" Visible="false" />
+                    </div>
+                </ContentTemplate>
+            </ajaxToolkit:TabPanel>--%>
+
+            <ajaxToolkit:TabPanel ID="TabPanel2" runat="server">
+                <HeaderTemplate>Agregar / Editar Permiso</HeaderTemplate>
+                <ContentTemplate>
+                    <div class="bloque">
+                        <div class="titulo-seccion-violeta">
+                            <asp:Label ID="lblTituloPermiso" runat="server" Text="Registrar Permiso" />
+                        </div>
+                        <asp:HiddenField ID="hdIdPermiso" runat="server" />
+                        <asp:HiddenField ID="hdIdUsuario" runat="server" />
+                        <asp:HiddenField ID="hdPermisoValidado" runat="server" Value="0" />
+
+                        <div class="filtros-grid">
+                            <div class="campo">
+                                <label>RUT trabajador:</label>
+                                <asp:TextBox ID="txtRutTrabajador" runat="server" CssClass="form-control" Width="150px" MaxLength="20" />
+                            </div>
+                            <div class="campo">
+                                <label>&nbsp;</label>
+                                <asp:Button ID="btnBuscarTrabajador" runat="server" Text="Buscar trabajador" CssClass="BotonPortalAzul" CausesValidation="false" OnClick="btnBuscarTrabajador_Click" />
+                            </div>
+                            <div class="campo">
+                                <label>Trabajador seleccionado:</label>
+                                <asp:Label ID="lblTrabajador" runat="server" Text="Sin trabajador seleccionado" Font-Bold="true" />
+                            </div>
+                        </div>
+
                         <div class="bloque">
-                            <div class="titulo-seccion-violeta">
-                                <asp:Label ID="lblTituloPermiso" runat="server" Text="Registrar Permiso" />
-                            </div>
-                            <asp:HiddenField ID="hdIdPermiso" runat="server" />
-                            <div class="filtros-grid">
-                                <div class="campo">
-                                    <label>RUT trabajador:</label>
-                                    <asp:TextBox ID="txtRutTrabajador" runat="server"
-                                        CssClass="form-control"
-                                        Width="150px"
-                                        MaxLength="20" />
-                                </div>
-                                <div class="campo">
-                                    <label>&nbsp;</label>
-                                    <asp:Button ID="btnBuscarTrabajador" runat="server"
-                                        Text="Buscar trabajador"
-                                        CssClass="BotonPortalAzul"
-                                        CausesValidation="false"
-                                        OnClick="btnBuscarTrabajador_Click" />
-                                </div>
-                                <div class="campo">
-                                    <label>Trabajador seleccionado:</label>
-                                    <asp:Label ID="lblTrabajador" runat="server"
-                                        Text="Sin trabajador seleccionado"
-                                        Font-Bold="true" />
-                                    <asp:HiddenField ID="hdIdUsuario" runat="server" />
-                                </div>
-                            </div>
+                            <div class="titulo-seccion-violeta">Datos del permiso</div>
                             <div class="filtros-grid">
                                 <div class="campo">
                                     <label>Tipo de permiso:</label>
-                                    <asp:DropDownList ID="ddlTipoPermiso" runat="server"
-                                        CssClass="form-control"
-                                        Width="250px">
-                                    </asp:DropDownList>
+                                    <asp:DropDownList ID="ddlTipoPermiso" runat="server" CssClass="form-control" Width="250px" />
                                 </div>
                                 <div class="campo">
-                                    <label>Fecha:</label>
-                                    <asp:TextBox ID="txtFechaPermiso" runat="server"
-                                        CssClass="form-control"
-                                        TextMode="Date"
-                                        Width="160px" />
+                                    <label>Fecha inicio:</label>
+                                    <asp:TextBox ID="txtFechaInicio" runat="server" CssClass="form-control" TextMode="Date" Width="160px" />
+                                </div>
+                                <div class="campo">
+                                    <label>Fecha término:</label>
+                                    <asp:TextBox ID="txtFechaFin" runat="server" CssClass="form-control" TextMode="Date" Width="160px" />
                                 </div>
                                 <div class="campo">
                                     <label>Hora inicio:</label>
-                                    <asp:TextBox ID="txtHoraInicio" runat="server"
-                                        CssClass="form-control"
-                                        TextMode="Time"
-                                        Width="140px" />
+                                    <asp:TextBox ID="txtHoraInicio" runat="server" CssClass="form-control" TextMode="Time" Width="140px" />
                                 </div>
                                 <div class="campo">
                                     <label>Hora término:</label>
-                                    <asp:TextBox ID="txtHoraTermino" runat="server"
-                                        CssClass="form-control"
-                                        TextMode="Time"
-                                        Width="140px" />
+                                    <asp:TextBox ID="txtHoraTermino" runat="server" CssClass="form-control" TextMode="Time" Width="140px" />
                                 </div>
                             </div>
-                            <div class="titulo-seccion-violeta">
-                                Documentación adjunta
+
+                            <div class="campo">
+                                <asp:Label ID="lblInfoTurno" runat="server" ForeColor="Gray" />
                             </div>
+
+                            <div class="botones-form">
+                                <asp:Button ID="btnValidarHorario" runat="server"
+                                    Text="Validar horario" CssClass="BotonPortalAzul"
+                                    CausesValidation="false"
+                                    OnClick="btnValidarHorario_Click"
+                                    OnClientClick="mostrarSpinner();" />
+                            </div>
+
+                            <asp:Panel ID="pnlResultadoValidacion" runat="server" Visible="false">
+                                <div class="bloque">
+                                    <div class="titulo-seccion">Resultado de validación</div>
+                                    <div class="filtros-grid">
+                                        <div class="campo">
+                                            <label>Minutos autorizados:</label>
+                                            <asp:Label ID="lblMinutosPermiso" runat="server" Font-Bold="true" />
+                                        </div>
+                                        <div class="campo">
+                                            <label>Días equivalentes:</label>
+                                            <asp:Label ID="lblDiasPermiso" runat="server" Font-Bold="true" />
+                                        </div>
+                                    </div>
+                                    <div class="campo">
+                                        <asp:Label ID="lblResultadoValidacion" runat="server" Font-Bold="true" />
+                                    </div>
+                                    <asp:GridView ID="dgDetalleValidacion" runat="server" AutoGenerateColumns="false" Width="100%" GridLines="None" CssClass="grid-reloj" EmptyDataText="Sin detalle de validación.">
+                                        <Columns>
+                                            <asp:BoundField DataField="FECHA" HeaderText="Fecha" DataFormatString="{0:dd/MM/yyyy}" />
+                                            <asp:BoundField DataField="HORA_TURNO_INI" HeaderText="Entrada turno" DataFormatString="{0:HH:mm}" />
+                                            <asp:BoundField DataField="HORA_TURNO_FIN" HeaderText="Salida turno" DataFormatString="{0:HH:mm}" />
+                                            <asp:BoundField DataField="MINUTOS_PERMISO" HeaderText="Minutos permiso" />
+                                            <asp:BoundField DataField="DIAS_PERMISO" HeaderText="Días" DataFormatString="{0:N3}" />
+                                            <asp:BoundField DataField="MENSAJE" HeaderText="Resultado" />
+                                        </Columns>
+                                    </asp:GridView>
+                                </div>
+                            </asp:Panel>
+                        </div>
+
+                        <div class="bloque">
+                            <div class="titulo-seccion-violeta">Documentación adjunta</div>
+
+                            <asp:Panel ID="pnlDocumentosActuales" runat="server" Visible="false">
+                                <div class="campo">
+                                    <label>Documentos registrados:</label>
+                                    <asp:Repeater ID="rpDocumentosActuales" runat="server">
+                                        <ItemTemplate>
+                                            <div class="campo">
+                                                <asp:Label ID="lblNombreDocumento" runat="server" Text='<%# Eval("DESCRIPCION") %>' Font-Bold="true" />
+                                                <asp:Label ID="lblTipoDocumento" runat="server" Text='<%# Eval("TIPO") %>' ForeColor="Gray" />
+                                            </div>
+                                        </ItemTemplate>
+                                    </asp:Repeater>
+                                </div>
+                            </asp:Panel>
+
                             <div class="filtros-grid">
                                 <div class="campo">
-                                    <label>Archivo:</label>
+                                    <label>Nuevo archivo:</label>
                                     <div class="archivo-personalizado">
-                                        <label for="<%= fuDocumento.ClientID %>" class="btn-archivo" title="Si sube un documento, se dejará como respaldo">
+                                        <label for="<%= fuDocumento.ClientID %>" class="btn-archivo" title="Adjuntar documento de respaldo">
                                             <span style="font-size: 14px;">📎 Seleccionar archivo</span>
                                         </label>
-                                        <asp:FileUpload ID="fuDocumento" runat="server"
-                                            CssClass="input-archivo-oculto"
-                                            accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg"
-                                            onchange="mostrarNombreArchivo(this);" />
-                                        <asp:Label ID="lblArchivoRespaldo" runat="server" />
+                                        <asp:FileUpload ID="fuDocumento" runat="server" CssClass="input-archivo-oculto" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg" onchange="mostrarNombreArchivo(this);" />
                                         <span id="nombreArchivoSeleccionado" class="nombre-archivo">Ningún archivo seleccionado</span>
                                     </div>
                                 </div>
                                 <div class="campo">
                                     <label>Descripción:</label>
-                                    <asp:TextBox ID="txtDescripcionDoc" runat="server"
-                                        CssClass="form-control"
-                                        Width="250px"
-                                        MaxLength="100" />
+                                    <asp:TextBox ID="txtDescripcionDoc" runat="server" CssClass="form-control" Width="250px" MaxLength="100" />
                                 </div>
                             </div>
-                            <div class="campo">
-                                <asp:Label ID="lblDocumentoSeleccionado" runat="server" ForeColor="Gray" />
-                            </div>
-                            <div class="botones-form">
-                                <asp:Button ID="btnGuardarPermiso" runat="server"
-                                    Text="Guardar permiso"
-                                    CssClass="BotonPortalVerde"
-                                    OnClick="btnGuardarPermiso_Click"
-                                    OnClientClick="mostrarSpinner();" />
-                                <asp:Button ID="btnCancelarPermiso" runat="server"
-                                    Text="Cancelar"
-                                    CssClass="BotonPortalGris"
-                                    CausesValidation="false"
-                                    OnClick="btnCancelarPermiso_Click" />
-                            </div>
-                            <asp:Label ID="lblMensajePermiso" runat="server" Visible="false" />
                         </div>
-                    </asp:Panel>
+
+                        <div class="botones-form">
+                            <asp:Button ID="btnGuardarPermiso" runat="server"
+                                Text="Guardar permiso" CssClass="BotonPortalVerde"
+                                Enabled="false"
+                                OnClick="btnGuardarPermiso_Click"
+                                OnClientClick="mostrarSpinner();" />
+                            <asp:Button ID="btnCancelarPermiso" runat="server"
+                                Text="Cancelar" CssClass="BotonPortalGris"
+                                CausesValidation="false"
+                                OnClick="btnCancelarPermiso_Click" />
+                        </div>
+                        <asp:Label ID="lblMensajePermiso" runat="server" Visible="false" />
+                    </div>
                 </ContentTemplate>
             </ajaxToolkit:TabPanel>
         </ajaxToolkit:TabContainer>
@@ -294,3 +443,13 @@
     </form>
 </body>
 </html>
+<script type="text/javascript">
+    function invalidarValidacionPermiso() {
+        var validado = document.getElementById('<%= hdPermisoValidado.ClientID %>');
+            var guardar = document.getElementById('<%= btnGuardarPermiso.ClientID %>');
+            var resultado = document.getElementById('<%= pnlResultadoValidacion.ClientID %>');
+        if (validado) validado.value = '0';
+        if (guardar) guardar.disabled = true;
+        if (resultado) resultado.style.display = 'none';
+    }
+</script>

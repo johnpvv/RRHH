@@ -1,20 +1,23 @@
 ﻿using System;
 using System.Data;
 using System.IO;
+using System.Web.UI.WebControls;
 
 public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
 {
     Mensaje mens = new Mensaje();
     ClassPermisos per = new ClassPermisos();
     ClassTrabajadores usr = new ClassTrabajadores();
-
+    ClassTurnos tur = new ClassTurnos();
     protected void Page_Load(object sender, EventArgs e)
     {
         if (!IsPostBack)
         {
             CargarTiposPermiso();
-            //CargarPermisos();
             IniciarFechas();
+            CargarCentrosAdmin();
+            CargarPermisos();
+            LimpiarFormulario();
         }
     }
 
@@ -45,10 +48,32 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         }
     }
 
+    private void CargarCentrosAdmin()
+    {
+        usr.ls_iduser = Session["user"].ToString();
+        DataSet ds = usr.mfBuscarCentrosAdmin();
+
+        if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
+            return;
+
+        ddlCentro.DataSource = ds;
+        ddlCentro.DataTextField = "DESCRIPCION";
+        ddlCentro.DataValueField = "CODUNIOP";
+        ddlCentro.DataBind();
+        ddlCentro.Items.Insert(0, new ListItem("-- Seleccione centro / unidad --", "0"));
+    }
+
+    protected void ddlCentro_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        CargarPermisos();
+    }
+
     private void CargarPermisos()
     {
         per.li_idpermiso = 0;
         per.li_idusuario = 0;
+        per.li_idusuario_web = Convert.ToInt32(Session["user"].ToString());
+        per.li_idcentro = ddlCentro.SelectedValue == "0" ? 0 : Convert.ToInt32(ddlCentro.SelectedValue);
         per.li_idtipopermiso = ddlBuscarTipo.SelectedValue == "0" ? 0 : Convert.ToInt32(ddlBuscarTipo.SelectedValue);
         per.ls_rut = txtBuscarRut.Text.Trim();
         per.ls_nombre = txtBuscarNombre.Text.Trim();
@@ -85,6 +110,10 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         txtFechaDesde.Text = new DateTime(DateTime.Now.Year, 1, 1).ToString("yyyy-MM-dd");
         txtFechaHasta.Text = DateTime.Today.ToString("yyyy-MM-dd");
     }
+    protected bool PuedeEditarPermisos
+    {
+        get { return true; }//revisar como hacemos esa validacion para editar
+    }
     #endregion
 
     #region BÚSQUEDA
@@ -117,34 +146,47 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     #endregion
 
     #region NUEVO PERMISO
-    protected void btnNuevo_Click(object sender, EventArgs e)
-    {
-        LimpiarFormulario();
-        pnlPermiso.Visible = true;
-        lblTituloPermiso.Text = "Registrar Permiso";
-    }
+    //protected void btnNuevo_Click(object sender, EventArgs e)
+    //{
+    //    LimpiarFormulario();
+    //    pnlPermiso.Visible = true;
+    //    lblTituloPermiso.Text = "Registrar Permiso";
+    //}
 
     private void LimpiarFormulario()
     {
         hdIdPermiso.Value = "";
         hdIdUsuario.Value = "";
+        hdPermisoValidado.Value = "0";
         txtRutTrabajador.Text = "";
         lblTrabajador.Text = "Sin trabajador seleccionado";
         ddlTipoPermiso.SelectedIndex = 0;
-        txtFechaPermiso.Text = "";
+        txtFechaInicio.Text = "";
+        txtFechaFin.Text = "";
         txtHoraInicio.Text = "";
         txtHoraTermino.Text = "";
         txtDescripcionDoc.Text = "";
-        lblDocumentoSeleccionado.Text = "";
-        fuDocumento.Attributes.Clear();
+        lblTituloPermiso.Text = "Registrar Permiso";
+        btnGuardarPermiso.Text = "Guardar permiso";
+        btnGuardarPermiso.Enabled = false;
+        pnlResultadoValidacion.Visible = false;
+        pnlDocumentosActuales.Visible = false;
+        rpDocumentosActuales.DataSource = null;
+        rpDocumentosActuales.DataBind();
+        dgDetalleValidacion.DataSource = null;
+        dgDetalleValidacion.DataBind();
+        lblInfoTurno.Text = "";
         lblMensajePermiso.Text = "";
         lblMensajePermiso.Visible = false;
+        lblMinutosPermiso.Text = "";
+        lblDiasPermiso.Text = "";
+        lblResultadoValidacion.Text = "";
     }
 
     protected void btnCancelarPermiso_Click(object sender, EventArgs e)
     {
-        //pnlPermiso.Visible = false;
         LimpiarFormulario();
+        TC_1.ActiveTabIndex = 0;
     }
 
     #endregion
@@ -152,17 +194,19 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     #region BUSCAR TRABAJADOR
     protected void btnBuscarTrabajador_Click(object sender, EventArgs e)
     {
+        hdPermisoValidado.Value = "0";
+        btnGuardarPermiso.Enabled = false;
+        pnlResultadoValidacion.Visible = false;
+
         if (string.IsNullOrWhiteSpace(txtRutTrabajador.Text))
         {
             MostrarMensajePermiso("Debe ingresar el RUT del trabajador.");
             return;
         }
 
-        // Reutilizar el método de búsqueda de trabajadores de ClassTrabajadores.
-        // Se espera recibir IDUSUARIO, RUT, DV, NOMBRE, AP_PATERNO y AP_MATERNO.
-        //DataSet ds = usr.mfBuscarUsuariosReloj(txtRutTrabajador.Text.Trim(), "");
         usr.ls_rut = txtRutTrabajador.Text.Trim();
         DataSet ds = usr.ConsultarID();
+
         if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
         {
             hdIdUsuario.Value = "";
@@ -171,7 +215,6 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         }
 
         DataRow dr = ds.Tables[0].Rows[0];
-
         hdIdUsuario.Value = dr["IDUSUARIO"].ToString();
         txtRutTrabajador.Text = dr["RUT"].ToString() + "-" + dr["DV"].ToString();
         lblTrabajador.Text = (dr["NOMBRE"].ToString() + " " + dr["AP_PATERNO"].ToString() + " " + dr["AP_MATERNO"].ToString()).Trim();
@@ -195,7 +238,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         }
 
         DateTime fecha;
-        if (!DateTime.TryParse(txtFechaPermiso.Text, out fecha))
+        if (!DateTime.TryParse(txtFechaInicio.Text, out fecha))//revisar
         {
             MostrarMensajePermiso("Debe ingresar una fecha válida.");
             return;
@@ -279,11 +322,14 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         }
 
         mens.mensaje(Page, "Permiso guardado correctamente.");
-        pnlPermiso.Visible = false;
+        //pnlPermiso.Visible = false;
         LimpiarFormulario();
         CargarPermisos();
     }
+    protected void btnValidarHorario_Click(object sender, EventArgs e)
+    {
 
+    }
     #endregion
 
     #region grid 
@@ -324,4 +370,6 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     }
 
     #endregion
+
+
 }

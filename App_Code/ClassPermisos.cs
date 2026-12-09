@@ -23,12 +23,15 @@ public class ClassPermisos
     public DateTime? ld_hinicio { get; set; }
     public DateTime? ld_htermino { get; set; }
 
+    public decimal? ld_dias { get; set; }
+    public int? li_minutos_permiso { get; set; }
     public int? li_idestado { get; set; }
 
     // FILTROS DE BÚSQUEDA
     public string ls_rut { get; set; }
     public string ls_nombre { get; set; }
-
+    public int? li_idusuario_web { get; set; }
+    public int? li_idcentro { get; set; }
     public DateTime? ld_fecha_ini { get; set; }
     public DateTime? ld_fecha_fin { get; set; }
 
@@ -122,6 +125,14 @@ public class ClassPermisos
             new SqlParameter("@IDESTADO", SqlDbType.Int)
             {
                 Value = li_idestado.HasValue ? (object)li_idestado.Value : DBNull.Value
+            },
+            new SqlParameter("@IDUSUARIO_SESION", SqlDbType.Int)
+            {
+                Value = li_idusuario_web.HasValue ? (object)li_idusuario_web.Value : DBNull.Value
+            },
+            new SqlParameter("@CENTRO", SqlDbType.Int)
+            {
+                Value = li_idcentro.HasValue ? (object)li_idcentro.Value : DBNull.Value
             }
         );
     }
@@ -192,6 +203,16 @@ public class ClassPermisos
             {
                 Value = li_idpermiso
             }
+        );
+    }
+    public DataSet mfValidarHorarioPermiso()
+    {
+        return mfEjecutarSP("dbo.PU_VALIDAR_HORARIO_PERMISO",
+            new SqlParameter("@IDUSUARIO", SqlDbType.Int) { Value = li_idusuario },
+            new SqlParameter("@FECHA_INI", SqlDbType.Date) { Value = ld_fecha_ini.HasValue ? (object)ld_fecha_ini.Value.Date : DBNull.Value },
+            new SqlParameter("@FECHA_FIN", SqlDbType.Date) { Value = ld_fecha_fin.HasValue ? (object)ld_fecha_fin.Value.Date : DBNull.Value },
+            new SqlParameter("@HINICIO", SqlDbType.Time) { Value = ld_hinicio.HasValue ? (object)ld_hinicio.Value.TimeOfDay : DBNull.Value },
+            new SqlParameter("@HTERMINO", SqlDbType.Time) { Value = ld_htermino.HasValue ? (object)ld_htermino.Value.TimeOfDay : DBNull.Value }
         );
     }
 }
