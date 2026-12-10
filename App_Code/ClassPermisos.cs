@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Web;
 using System.Data;
 using System.Data.SqlClient;
+using System.Linq;
+using System.Web;
 
 /// <summary>
 /// Clase que permite la gestion de permisos de un trabajador
@@ -34,6 +34,8 @@ public class ClassPermisos
     public int? li_idcentro { get; set; }
     public DateTime? ld_fecha_ini { get; set; }
     public DateTime? ld_fecha_fin { get; set; }
+    public bool lb_es_parcial { get; set; }
+    public string ls_jornada { get; set; }
 
     // DOCUMENTACIÓN
     public int li_idpermisodoc { get; set; }
@@ -151,24 +153,39 @@ public class ClassPermisos
             {
                 Value = li_idusuario
             },
-            new SqlParameter("@FECHA", SqlDbType.DateTime)
+            new SqlParameter("@FECHA_INI", SqlDbType.Date)
             {
-                Value = ld_fecha.HasValue ? (object)ld_fecha.Value : DBNull.Value
+                Value = ld_fecha_ini.HasValue
+                    ? (object)ld_fecha_ini.Value.Date : DBNull.Value
+            },
+            new SqlParameter("@FECHA_FIN", SqlDbType.Date)
+            {
+                Value = ld_fecha_fin.HasValue
+                    ? (object)ld_fecha_fin.Value.Date : DBNull.Value
             },
             new SqlParameter("@HINICIO", SqlDbType.DateTime)
             {
-                Value = ld_hinicio.HasValue ? (object)ld_hinicio.Value : DBNull.Value
+                Value = ld_hinicio.HasValue
+                    ? (object)ld_hinicio.Value : DBNull.Value
             },
             new SqlParameter("@HTERMINO", SqlDbType.DateTime)
             {
-                Value = ld_htermino.HasValue ? (object)ld_htermino.Value : DBNull.Value
+                Value = ld_htermino.HasValue
+                    ? (object)ld_htermino.Value : DBNull.Value
+            },
+            new SqlParameter("@DIAS", SqlDbType.Decimal)
+            {
+                Precision = 18,
+                Scale = 1,
+                Value = ld_dias.HasValue
+                    ? (object)ld_dias.Value : DBNull.Value
             }
         );
     }
 
     public DataSet mfGuardarDocumento()
     {
-        return mfEjecutarSP( "dbo.PU_GUARDAR_PERMISO_DOC",
+        return mfEjecutarSP("dbo.PU_GUARDAR_PERMISO_DOC",
             new SqlParameter("@IDPERMISODOC", SqlDbType.Int)
             {
                 Value = li_idpermisodoc
@@ -202,17 +219,46 @@ public class ClassPermisos
             new SqlParameter("@IDPERMISO", SqlDbType.Int)
             {
                 Value = li_idpermiso
+            },
+            new SqlParameter("@IDPERMISODOC", SqlDbType.Int)
+            {
+                Value = li_idpermisodoc > 0
+                    ? (object)li_idpermisodoc : DBNull.Value
             }
         );
     }
     public DataSet mfValidarHorarioPermiso()
     {
         return mfEjecutarSP("dbo.PU_VALIDAR_HORARIO_PERMISO",
-            new SqlParameter("@IDUSUARIO", SqlDbType.Int) { Value = li_idusuario },
-            new SqlParameter("@FECHA_INI", SqlDbType.Date) { Value = ld_fecha_ini.HasValue ? (object)ld_fecha_ini.Value.Date : DBNull.Value },
-            new SqlParameter("@FECHA_FIN", SqlDbType.Date) { Value = ld_fecha_fin.HasValue ? (object)ld_fecha_fin.Value.Date : DBNull.Value },
-            new SqlParameter("@HINICIO", SqlDbType.Time) { Value = ld_hinicio.HasValue ? (object)ld_hinicio.Value.TimeOfDay : DBNull.Value },
-            new SqlParameter("@HTERMINO", SqlDbType.Time) { Value = ld_htermino.HasValue ? (object)ld_htermino.Value.TimeOfDay : DBNull.Value }
+            new SqlParameter("@IDUSUARIO", SqlDbType.Int)
+            {
+                Value = li_idusuario
+            },
+            new SqlParameter("@IDTIPOPERMISO", SqlDbType.Int)
+            {
+                Value = li_idtipopermiso
+            },
+            new SqlParameter("@FECHA_INI", SqlDbType.Date)
+            {
+                Value = ld_fecha_ini.HasValue ? (object)ld_fecha_ini.Value.Date : DBNull.Value
+            },
+            new SqlParameter("@FECHA_FIN", SqlDbType.Date)
+            {
+                Value = ld_fecha_fin.HasValue ?
+            (object)ld_fecha_fin.Value.Date : DBNull.Value
+            },
+            new SqlParameter("@ES_PARCIAL", SqlDbType.Bit)
+            {
+                Value = lb_es_parcial
+            },
+            new SqlParameter("@JORNADA", SqlDbType.Char, 1)
+            {
+                Value = string.IsNullOrWhiteSpace(ls_jornada) ? (object)DBNull.Value : ls_jornada
+            },
+            new SqlParameter("@IDPERMISO", SqlDbType.Int)
+            {
+                Value = li_idpermiso > 0 ? (object)li_idpermiso : DBNull.Value
+            }
         );
     }
 }

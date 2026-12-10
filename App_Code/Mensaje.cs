@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Data;
+using System.Web;
 using System.Web.UI;
 
 /// <summary>
@@ -25,13 +26,23 @@ public class Mensaje
 
     // btnNuevo.Attributes.Add("onclick", "return confirm('¿desea borrar estos datos?')");
 
+    //public void mensaje(Page page, string Texto)
+    //{
+    //    ClientScriptManager csm = page.ClientScript;
+
+    //    if (!csm.IsStartupScriptRegistered(page.GetType(), "winPop"))
+    //    {
+    //        csm.RegisterStartupScript(page.GetType(), "Mensaje", "alert('" + Texto + "');", true);
+    //    }
+    //}
     public void mensaje(Page page, string Texto)
     {
         ClientScriptManager csm = page.ClientScript;
-
         if (!csm.IsStartupScriptRegistered(page.GetType(), "winPop"))
         {
-            csm.RegisterStartupScript(page.GetType(), "Mensaje", "alert('" + Texto + "');", true);
+            string textoSeguro = HttpUtility.JavaScriptStringEncode(Texto ?? "");
+            string script = "alert('" + textoSeguro + "');";
+            csm.RegisterStartupScript(page.GetType(),"winPop", script,true);
         }
     }
 
