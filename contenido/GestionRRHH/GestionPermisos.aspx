@@ -205,7 +205,7 @@
                                                 <div class="documento-info">
                                                     <asp:Label runat="server" Text='<%# Eval("DESCRIPCION") %>' Font-Bold="true" />
                                                     <div class="documento-detalle">
-                                                        <asp:Label runat="server" Text='<%# Eval("TIPO") %>' />
+                                                        <asp:Label runat="server" Text='<%# ObtenerTipoArchivo(Eval("TIPO")) %>' ForeColor="Gray" />
                                                         <span>| </span>
                                                         <asp:Label runat="server" Text='<%# Eval("F_H_CREACION", "{0:dd/MM/yyyy HH:mm}") %>' />
                                                     </div>
@@ -366,16 +366,21 @@
                         <div class="bloque">
                             <div class="titulo-seccion-violeta">Documentación adjunta</div>
                             <asp:Panel ID="pnlDocumentosActuales" runat="server" Visible="false">
-                                <div class="campo">
-                                    <label>Documentos registrados:</label>
-                                    <asp:Repeater ID="rpDocumentosActuales" runat="server">
-                                        <ItemTemplate>
-                                            <div class="campo">
-                                                <asp:Label ID="lblNombreDocumento" runat="server" Text='<%# Eval("DESCRIPCION") %>' Font-Bold="true" />
-                                                <asp:Label ID="lblTipoDocumento" runat="server" Text='<%# Eval("TIPO") %>' ForeColor="Gray" />
-                                            </div>
-                                        </ItemTemplate>
-                                    </asp:Repeater>
+                                <div class="filtros-grid">
+                                    <div class="campo">
+                                        <label>
+                                            Documentos registrados:
+                                            <asp:Label ID="cntDoc" runat="server" /></label>
+                                        <asp:Repeater ID="rpDocumentosActuales" runat="server">
+                                            <ItemTemplate>
+                                                <div class="campo">
+                                                    <img src='../../imagenes/document.png' width="20" height="20" />
+                                                    <asp:Label ID="lblNombreDocumento" runat="server" Text='<%# Eval("DESCRIPCION") %>' Font-Bold="true" />
+                                                    <asp:Label ID="lblTipoDocumento" runat="server" Text='<%# ObtenerTipoArchivo(Eval("TIPO")) %>' ForeColor="Gray" />
+                                                </div>
+                                            </ItemTemplate>
+                                        </asp:Repeater>
+                                    </div>
                                 </div>
                             </asp:Panel>
 
@@ -407,6 +412,77 @@
                                 Text="Cancelar" CssClass="BotonPortalGris"
                                 CausesValidation="false"
                                 OnClick="btnCancelarPermiso_Click" />
+                            <asp:Button ID="btnAnularPermiso" runat="server"
+                                Text="Anular permiso"
+                                CssClass="BotonPortalRojo"
+                                CausesValidation="false"
+                                Visible="false"
+                                OnClick="btnAnularPermiso_Click"
+                                OnClientClick="return confirm('¿Está seguro de que desea anular este permiso? Esta acción cambiará su estado.');" />
+                        </div>
+                    </div>
+                </ContentTemplate>
+            </ajaxToolkit:TabPanel>
+            <ajaxToolkit:TabPanel ID="TabPanel3" runat="server">
+                <HeaderTemplate>Carga Masiva Excel</HeaderTemplate>
+                <ContentTemplate>
+                    <div class="bloque">
+                        <div class="titulo-seccion">
+                            Gestión Permisos Excel
+                        </div>
+                        <div class="filtros-grid">
+                            <div class="campo" style="grid-column: 1 / -1;">
+                                <label>Elegir archivo Excel a cargar:</label>
+                                <div class="archivo-personalizado">
+                                    <label for="<%= fuExcel.ClientID %>" class="btn-archivo">
+                                        <span style="font-size: 14px;">📎 Seleccionar archivo</span>
+                                    </label>
+                                    <asp:FileUpload
+                                        ID="fuExcel" runat="server"
+                                        CssClass="input-archivo-oculto"
+                                        onchange="mostrarNombreArchivo(this);"
+                                        accept=".xls,.xlsx" />
+                                    <span id="nombreArchivoExcel" class="nombre-archivo">Ningún archivo seleccionado            
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="botones-form">
+                            <asp:Button ID="btnCargar" runat="server"
+                                Text="Procesar Excel"
+                                CssClass="BotonPortalVerde"
+                                OnClick="btnCargar_Click"
+                                OnClientClick="return ConfirmarGuardar();" />
+                            <asp:Button ID="btnPlantilla" runat="server"
+                                Text="Descargar Plantilla Ejemplo"
+                                CssClass="BotonPortalAmarillo"
+                                OnClick="btnPlantilla_Click" />
+                        </div>
+                        <div style="margin-top: 30px;">
+                            <asp:Label ID="lblResultado" runat="server" CssClass="textoNormLeft" />
+                            <br />
+                            <asp:Label ID="lbMensaje" runat="server" CssClass="textoNormLeft" />
+                        </div>
+                        <div class="campo">
+                            <asp:GridView ID="dgData"
+                                runat="server"
+                                AutoGenerateColumns="False"
+                                Width="100%"
+                                CssClass="grid-reloj"
+                                GridLines="None"
+                                CellPadding="6"
+                                EmptyDataText="No se ha cargado ningún dato al sistema"
+                                EmptyDataRowStyle-CssClass="textoEmpty"
+                                DataKeyNames="RUT">
+                                <Columns>
+                                    <asp:BoundField DataField="RUT" HeaderText="RUT" />
+                                    <asp:BoundField DataField="NOMBRES" HeaderText="Nombres" />
+                                    <asp:BoundField DataField="CODIGO_TURNO" HeaderText="Código Turno" />
+                                </Columns>
+                                <HeaderStyle CssClass="GridGralHeader" />
+                                <RowStyle CssClass="GridGralRow" />
+                                <AlternatingRowStyle CssClass="GridGralAltRow" />
+                            </asp:GridView>
                         </div>
                     </div>
                 </ContentTemplate>

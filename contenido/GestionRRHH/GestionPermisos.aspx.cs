@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.IO;
@@ -11,6 +12,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     ClassPermisos per = new ClassPermisos();
     ClassTrabajadores usr = new ClassTrabajadores();
     ClassTurnos tur = new ClassTurnos();
+    ClassExcel excel = new ClassExcel();
     protected void Page_Load(object sender, EventArgs e)
     {
         if (!IsPostBack)
@@ -146,13 +148,6 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     #endregion
 
     #region NUEVO PERMISO
-    //protected void btnNuevo_Click(object sender, EventArgs e)
-    //{
-    //    LimpiarFormulario();
-    //    pnlPermiso.Visible = true;
-    //    lblTituloPermiso.Text = "Registrar Permiso";
-    //}
-
     private void LimpiarFormulario()
     {
         hdIdPermiso.Value = "";
@@ -181,6 +176,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         lblMinutosPermiso.Text = "";
         lblDiasPermiso.Text = "";
         lblResultadoValidacion.Text = "";
+        btnAnularPermiso.Visible = false;
     }
 
     protected void btnCancelarPermiso_Click(object sender, EventArgs e)
@@ -222,109 +218,95 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
 
     #endregion
 
-    #region GUARDAR PERMISO
-    //protected void btnGuardarPermiso_Click(object sender, EventArgs e)
-    //{
-    //    if (string.IsNullOrEmpty(hdIdUsuario.Value))
-    //    {
-    //        MostrarMensajePermiso("Debe seleccionar un trabajador.");
-    //        return;
-    //    }
+    #region GUARDAR / EDITAR PERMISOS
+    private void CargarPermisoEdicion(int idPermiso)
+    {
+        per.li_idusuario_web = Convert.ToInt32(Session["user"].ToString());
+        per.li_idpermiso = idPermiso;
+        // Limpiar filtros para consultar solamente por ID.
+        per.li_idusuario = 0;
+        per.li_idtipopermiso = 0;
+        per.ls_rut = null;
+        per.ls_nombre = null;
+        per.ld_fecha_ini = null;
+        per.ld_fecha_fin = null;
+        per.li_idestado = null;
+        per.li_idcentro = null;
 
-    //    if (ddlTipoPermiso.SelectedValue == "0")
-    //    {
-    //        MostrarMensajePermiso("Debe seleccionar el tipo de permiso.");
-    //        return;
-    //    }
+        DataSet ds = per.mfBuscarPermisos();
 
-    //    DateTime fecha;
-    //    if (!DateTime.TryParse(txtFechaInicio.Text, out fecha))//revisar
-    //    {
-    //        MostrarMensajePermiso("Debe ingresar una fecha válida.");
-    //        return;
-    //    }
+        if (per.lb_error)
+        {
+            MostrarMensajePermiso(per.ls_mensaje);
+            return;
+        }
 
-    //    DateTime? horaInicio = null;
-    //    DateTime? horaTermino = null;
+        if (ds == null || ds.Tables.Count == 0 ||
+            ds.Tables[0].Rows.Count == 0)
+        {
+            MostrarMensajePermiso("No se encontró el permiso solicitado o no tiene autorización para consultarlo.");
+            return;
+        }
 
-    //    if (!string.IsNullOrWhiteSpace(txtHoraInicio.Text) || !string.IsNullOrWhiteSpace(txtHoraTermino.Text))
-    //    {
-    //        DateTime hInicio, hTermino;
+        DataRow fila = ds.Tables[0].Rows[0];
 
-    //        if (!DateTime.TryParse(fecha.ToString("yyyy-MM-dd") + " " + txtHoraInicio.Text, out hInicio) ||
-    //            !DateTime.TryParse(fecha.ToString("yyyy-MM-dd") + " " + txtHoraTermino.Text, out hTermino))
-    //        {
-    //            MostrarMensajePermiso("Debe ingresar un horario válido.");
-    //            return;
-    //        }
+        // Identificadores.
+        hdIdPermiso.Value = fila["IDPERMISO"].ToString();
+        hdIdUsuario.Value = fila["IDUSUARIO"].ToString();
 
-    //        if (hTermino <= hInicio)
-    //        {
-    //            MostrarMensajePermiso("La hora de término debe ser posterior a la hora de inicio.");
-    //            return;
-    //        }
+        // Trabajador.
+        txtRutTrabajador.Text = fila["RUT_C"].ToString();
+        lblTrabajador.Text = fila["TRABAJADOR"].ToString();
 
-    //        horaInicio = hInicio;
-    //        horaTermino = hTermino;
-    //    }
+        // Tipo de permiso.
+        ddlTipoPermiso.SelectedValue = fila["IDTIPOPERMISO"].ToString();
 
-    //    per.li_idpermiso = string.IsNullOrEmpty(hdIdPermiso.Value) ? 0 : Convert.ToInt32(hdIdPermiso.Value);
-    //    per.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
-    //    per.li_idtipopermiso = Convert.ToInt32(ddlTipoPermiso.SelectedValue);
-    //    per.ld_fecha = fecha;
-    //    per.ld_hinicio = horaInicio;
-    //    per.ld_htermino = horaTermino;
+        // Fechas.
+        txtFechaInicio.Text = Convert.ToDateTime(fila["FECHA_INI"]).ToString("yyyy-MM-dd");
 
-    //    DataSet ds = per.mfGuardarPermiso();
+        txtFechaFin.Text = Convert.ToDateTime(fila["FECHA_FIN"]).ToString("yyyy-MM-dd");
 
-    //    if (per.lb_error)
-    //    {
-    //        MostrarMensajePermiso(per.ls_mensaje);
-    //        return;
-    //    }
+        // Horas.
+        if (fila["HINICIO"] != DBNull.Value && fila["HTERMINO"] != DBNull.Value)
+        {
+            DateTime inicio = Convert.ToDateTime(fila["HINICIO"]);
+            DateTime termino = Convert.ToDateTime(fila["HTERMINO"]);
+            txtHoraInicio.Text = inicio.ToString("HH:mm");
+            txtHoraTermino.Text = termino.ToString("HH:mm");
+        }
+        else
+        {
+            txtHoraInicio.Text = "";
+            txtHoraTermino.Text = "";
+        }
 
-    //    // El SP debe devolver el IDPERMISO generado o actualizado.
-    //    int idPermiso = per.li_idpermiso;
+        // Modalidad: pendiente de determinar mañana/tarde
+        // mediante comparación con el horario del turno.
+        ddlJornadaPermiso.SelectedValue = fila["HINICIO"] == DBNull.Value ? "C" : "C";
 
-    //    if (ds != null && ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0 &&
-    //        ds.Tables[0].Columns.Contains("IDPERMISO"))
-    //    {
-    //        idPermiso = Convert.ToInt32(ds.Tables[0].Rows[0]["IDPERMISO"]);
-    //    }
-
-    //    if (idPermiso <= 0)
-    //    {
-    //        MostrarMensajePermiso("El permiso se procesó, pero no se recibió su identificador. Revise el resultado del procedimiento.");
-    //        return;
-    //    }
-
-    //    // Guardar documento si se adjuntó uno.
-    //    if (fuDocumento.HasFile)
-    //    {
-    //        byte[] archivo = fuDocumento.FileBytes;
-    //        string base64 = Convert.ToBase64String(archivo);
-
-    //        per.li_idpermiso = idPermiso;
-    //        per.li_idpermisodoc = 0;
-    //        per.li_idtipodoc = null;
-    //        per.ls_documento = base64;
-    //        per.ls_descripcion = txtDescripcionDoc.Text.Trim();
-    //        per.ls_tipo = fuDocumento.PostedFile.ContentType;
-
-    //        DataSet dsDoc = per.mfGuardarDocumento();
-
-    //        if (per.lb_error)
-    //        {
-    //            MostrarMensajePermiso("El permiso fue guardado, pero ocurrió un error al guardar el documento: " + per.ls_mensaje);
-    //            return;
-    //        }
-    //    }
-
-    //    mens.mensaje(Page, "Permiso guardado correctamente.");
-    //    //pnlPermiso.Visible = false;
-    //    LimpiarFormulario();
-    //    CargarPermisos();
-    //}
+        // Recuperar documentos existentes.
+        per.li_idpermiso = idPermiso;
+        DataSet dsDocumentos = per.mfBuscarDocumentos();
+        if (!per.lb_error && dsDocumentos != null && dsDocumentos.Tables.Count > 0)
+        {
+            bool tieneDocumentos = dsDocumentos.Tables[0].Rows.Count > 0;
+            rpDocumentosActuales.DataSource = dsDocumentos.Tables[0];
+            rpDocumentosActuales.DataBind();
+            pnlDocumentosActuales.Visible = tieneDocumentos;
+            cntDoc.Text = dsDocumentos.Tables[0].Rows.Count.ToString();
+        }
+        else
+        {
+            rpDocumentosActuales.DataSource = null;
+            rpDocumentosActuales.DataBind();
+            pnlDocumentosActuales.Visible = false;
+        }
+        // El usuario debe volver a validar antes de guardar.
+        hdPermisoValidado.Value = "0";
+        btnGuardarPermiso.Enabled = false;
+        pnlResultadoValidacion.Visible = false;
+        btnAnularPermiso.Visible = true;
+    }
     protected void btnGuardarPermiso_Click(object sender, EventArgs e)
     {
         if (string.IsNullOrEmpty(hdIdUsuario.Value))
@@ -365,8 +347,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         bool esParcial = jornada == "M" || jornada == "T";
 
         // Preparar datos para validar nuevamente.
-        per.li_idpermiso = string.IsNullOrEmpty(hdIdPermiso.Value)
-            ? 0 : Convert.ToInt32(hdIdPermiso.Value);
+        per.li_idpermiso = string.IsNullOrEmpty(hdIdPermiso.Value) ? 0 : Convert.ToInt32(hdIdPermiso.Value);
 
         per.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
         per.li_idtipopermiso = Convert.ToInt32(ddlTipoPermiso.SelectedValue);
@@ -436,8 +417,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         }
 
         // Preparar datos para guardar.
-        per.li_idpermiso = string.IsNullOrEmpty(hdIdPermiso.Value)
-            ? 0 : Convert.ToInt32(hdIdPermiso.Value);
+        per.li_idpermiso = string.IsNullOrEmpty(hdIdPermiso.Value) ? 0 : Convert.ToInt32(hdIdPermiso.Value);
 
         per.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
         per.li_idtipopermiso = Convert.ToInt32(ddlTipoPermiso.SelectedValue);
@@ -459,10 +439,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         // Recuperar el identificador del permiso.
         int idPermiso = per.li_idpermiso;
 
-        if (ds != null &&
-            ds.Tables.Count > 0 &&
-            ds.Tables[0].Rows.Count > 0 &&
-            ds.Tables[0].Columns.Contains("IDPERMISO"))
+        if (ds != null && ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0 && ds.Tables[0].Columns.Contains("IDPERMISO"))
         {
             idPermiso = Convert.ToInt32(ds.Tables[0].Rows[0]["IDPERMISO"]);
         }
@@ -598,6 +575,44 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             lblMensajePermiso.Visible = false;
         }
     }
+    protected void btnAnularPermiso_Click(object sender, EventArgs e)
+    {
+        if (string.IsNullOrEmpty(hdIdPermiso.Value))
+        {
+            MostrarMensajePermiso("No hay un permiso seleccionado.");
+            return;
+        }
+
+        per.li_idpermiso = Convert.ToInt32(hdIdPermiso.Value);
+        per.li_idusuario_web = Convert.ToInt32(Session["user"].ToString());
+
+        DataSet ds = per.mfAnularPermisos();
+
+        if (per.lb_error)
+        {
+            MostrarMensajePermiso(per.ls_mensaje);
+            return;
+        }
+
+        if (ds == null || ds.Tables.Count == 0 ||
+            ds.Tables[0].Rows.Count == 0)
+        {
+            MostrarMensajePermiso("No se pudo confirmar la anulación.");
+            return;
+        }
+
+        bool exito = Convert.ToInt32(ds.Tables[0].Rows[0]["EXITO"]) == 1;
+        string mensaje = ds.Tables[0].Rows[0]["MENSAJE"].ToString();
+
+        MostrarMensajePermiso(mensaje);
+
+        if (exito)
+        {
+            LimpiarFormulario();
+            CargarPermisos();
+            TC_1.ActiveTabIndex = 0;
+        }
+    }
     #endregion
 
     #region grid y documentos
@@ -605,9 +620,9 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     {
         if (e.CommandName == "EditarPermiso")
         {
-            // La carga de datos para edición se completará al definir
-            // las columnas y el resultado definitivo del SP de búsqueda.
-            MostrarMensajePermiso("La edición del permiso se habilitará en la siguiente etapa.");
+            int idPermiso = Convert.ToInt32(e.CommandArgument);
+            CargarPermisoEdicion(idPermiso);
+            TC_1.ActiveTabIndex = 1;
         }
         else if (e.CommandName == "VerDocumentos")
         {
@@ -730,6 +745,40 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             }
         }
     }
+    protected string ObtenerTipoArchivo(object tipo)
+    {
+        if (tipo == null || tipo == DBNull.Value)
+            return "Archivo";
+
+        string mime = tipo.ToString().ToLower().Trim();
+
+        switch (mime)
+        {
+            case "application/pdf":
+                return "Archivo PDF";
+
+            case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+                return "Archivo Excel (.xlsx)";
+
+            case "application/vnd.ms-excel":
+                return "Archivo Excel (.xls)";
+
+            case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+                return "Archivo Word (.docx)";
+
+            case "application/msword":
+                return "Archivo Word (.doc)";
+
+            case "image/jpeg":
+                return "Archivo Imagen JPG";
+
+            case "image/png":
+                return "Archivo Imagen PNG";
+
+            default:
+                return mime;
+        }
+    }
     #endregion
 
     #region MENSAJES
@@ -740,6 +789,107 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         lblMensajePermiso.Visible = true;
     }
 
+    #endregion
+
+    #region carga Excel masivo
+    protected void btnCargar_Click(object sender, EventArgs e)
+    {
+        if (fuExcel.HasFile)////corregir
+        {
+            mens.mensaje(Page, "Debe seleccionar un archivo...");
+            return;
+        }
+
+        string extension = Path.GetExtension(fuExcel.FileName).ToLower();
+        if (extension != ".xlsx")
+        {
+            mens.mensaje(Page, "Sólo se permiten archivos Excel 2007 en adelante (.xlsx)");
+            return;
+        }
+
+        string archivo = Server.MapPath("~/TempExcel/");
+
+        if (!Directory.Exists(archivo))
+        {
+            Directory.CreateDirectory(archivo);
+        }
+
+        string ruta = Path.Combine(archivo, Guid.NewGuid().ToString() + extension);
+        fuExcel.SaveAs(ruta);
+
+
+        DataTable dt = excel.LeerExcel(ruta);
+
+        string[] columnas = { "RUT_C", "NOMBRES", "CODIGO" }; //VALIDAR CONTENIDO COLUMNAS
+        string val = excel.ValidarColumnas(dt, columnas);
+
+        if (val != "")
+        {
+            mens.mensaje(Page, "Hay un Inconveniente con el archivo: " + val);
+            this.lblResultado.Text = "Error al cargar el archivo: " + fuExcel.FileName + " (" + val + ")";
+            return;
+        }
+
+        //List<string> erroresExcel = excel.ValidarDatosTurnos(dt);
+        //if (erroresExcel.Count > 0)
+        //{
+        //    this.lblResultado.Text = "";
+        //    dgData.DataSource = null;
+        //    dgData.DataBind();
+        //    this.lbMensaje.Text = "Se han encontrado los siguientes errores en el archivo Excel: <br/>";
+        //    foreach (string error in erroresExcel)
+        //    {
+        //        this.lbMensaje.Text += "• " + error + "<br/>";
+        //    }
+        //    return;
+        //}
+
+        //List<string> erroresBD = excel.ValidarDatosBD(dt);
+        //if (erroresBD.Count > 0)
+        //{
+        //    this.lblResultado.Text = "";
+        //    dgData.DataSource = null;
+        //    dgData.DataBind();
+        //    this.lbMensaje.Text = "Se han encontrado los siguientes errores en los Datos del Archivo: <br/>";
+        //    foreach (string error in erroresBD)
+        //    {
+        //        this.lbMensaje.Text += "• " + error + "<br/>";
+        //    }
+        //    return;
+        //}
+        //tur.ls_iduselim = Session["user"].ToString();
+        ////string lsInsert = tur.mfCargaTurnos(dt);
+        //if (lsInsert != "")
+        //{
+        //    mens.mensaje(Page, "Hubo un error al insertar los registros: " + lsInsert);
+        //    this.lblResultado.Text = "Error al cargar el archivo: " + fuExcel.FileName + " (" + lsInsert + ")";
+        //    return;
+        //}
+        dgData.DataSource = dt;
+        dgData.DataBind();
+        this.lblResultado.Text = "Archivo cargado correctamente: " + fuExcel.FileName;
+        this.lbMensaje.Text = "";
+        File.Delete(ruta);
+    }
+
+    protected void btnPlantilla_Click(object sender, EventArgs e)
+    {
+        string ruta = Server.MapPath("~/contenido/Plantillas/Plantilla_Permisos.xlsx");
+
+        if (!System.IO.File.Exists(ruta))
+        {
+            mens.mensaje(Page, "No se encontró la plantilla de Permisos.");
+            return;
+        }
+        Response.Clear();
+        Response.ClearHeaders();
+        Response.ClearContent();
+        Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        Response.AddHeader("Content-Disposition", "attachment; filename=Plantilla_Permisos.xlsx");
+        Response.WriteFile(ruta);
+
+        Response.End();
+    }
     #endregion
 
 }

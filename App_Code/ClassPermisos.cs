@@ -206,7 +206,7 @@ public class ClassPermisos
             {
                 Value = string.IsNullOrWhiteSpace(ls_descripcion) ? (object)DBNull.Value : ls_descripcion
             },
-            new SqlParameter("@TIPO", SqlDbType.VarChar, 10)
+            new SqlParameter("@TIPO", SqlDbType.VarChar, 100)
             {
                 Value = string.IsNullOrWhiteSpace(ls_tipo) ? (object)DBNull.Value : ls_tipo
             }
@@ -258,6 +258,20 @@ public class ClassPermisos
             new SqlParameter("@IDPERMISO", SqlDbType.Int)
             {
                 Value = li_idpermiso > 0 ? (object)li_idpermiso : DBNull.Value
+            }
+        );
+    }
+
+    public DataSet mfAnularPermisos()
+    {
+        return mfEjecutarSP("dbo.PU_ANULAR_PERMISO",
+            new SqlParameter("@IDPERMISO", SqlDbType.Int)
+            {
+                Value = li_idpermiso
+            },
+            new SqlParameter("@IDUSUARIO_SESION", SqlDbType.Int)
+            {
+                Value = li_idusuario_web
             }
         );
     }
