@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Data;
+using System.Data.SqlClient;
 
 /// <summary>
 /// Clase de los metodos para RRHH, sistema de personas
@@ -108,49 +109,96 @@ public class ClassTrabajadores
         con.Close();
         return ds;
     }
+    //public DataSet ConsultarID()
+    //{
+    //    DataSet aoCod;
+
+    //    string lsSql;
+
+    //    //' Recupera registros.
+    //    lsSql =
+    //        "SELECT " +
+    //        "P.IDUSUARIO, " +
+    //        "P.RUT, " +
+    //        "P.DV, " +
+    //        "P.NOMBRE, " +
+    //        "ISNULL(P.NOMBRE_SOCIAL,'') NOMBRE_SOCIAL, " +
+    //        "ISNULL(P.AP_PATERNO,'') AP_PATERNO, " +
+    //        "ISNULL(P.AP_MATERNO,'') AP_MATERNO, " +
+    //        "P.DIRECCION, " +
+    //        "P.FECHA_NACIMIENTO, " +
+    //        "P.SEXO, " +
+    //        "P.EST_CIVIL, " +
+    //        "P.IDREGION, " +
+    //        "P.IDCOMUNA, " +
+    //        "P.IDPREVISION, " +
+    //        "P.FONO1, " +
+    //        "P.FONO2, " +
+    //        "P.OBS_FONO1, " +
+    //        "P.OBS_FONO2, " +
+    //        "P.EMAIL, " +
+    //        "P.IDESTADO, " +
+    //        "P.F_H_CREA, " +
+    //        "UOP.DESCRIPCION AS CENTRO," +
+    //        "ISNULL(P.CODUNIOP,0) as IDCENTRO, " +
+    //        "P.OBSERVACION " +
+    //        "FROM " + modConstantes.gsDbRH + "M_USUARIOS P " +
+    //        "LEFT JOIN " + modConstantes.gsDbRH + "M_UNIDAD_OPERATIVA UOP ON UOP.CODUNIOP = P.CODUNIOP " +
+    //        "WHERE	(P.RUT = " + ls_rut + " ) ";
+
+    //    con = bd.fnGetConnRH();
+    //    aoCod = bd.Fill(con, lsSql);
+    //    con.Close();
+    //    return aoCod;
+    //}
     public DataSet ConsultarID()
     {
-        DataSet aoCod;
+        DataSet aoCod = new DataSet();
 
-        string lsSql;
+        string lsSql = @"
+        SELECT
+            P.IDUSUARIO,
+            P.RUT,
+            P.DV,
+            P.NOMBRE,
+            ISNULL(P.NOMBRE_SOCIAL,'') AS NOMBRE_SOCIAL,
+            ISNULL(P.AP_PATERNO,'') AS AP_PATERNO,
+            ISNULL(P.AP_MATERNO,'') AS AP_MATERNO,
+            P.DIRECCION,
+            P.FECHA_NACIMIENTO,
+            P.SEXO,
+            P.EST_CIVIL,
+            P.IDREGION,
+            P.IDCOMUNA,
+            P.IDPREVISION,
+            P.FONO1,
+            P.FONO2,
+            P.OBS_FONO1,
+            P.OBS_FONO2,
+            P.EMAIL,
+            P.IDESTADO,
+            P.F_H_CREA,
+            UOP.DESCRIPCION AS CENTRO,
+            ISNULL(P.CODUNIOP,0) AS IDCENTRO,
+            P.OBSERVACION
+        FROM " + modConstantes.gsDbRH + @"M_USUARIOS P
+        LEFT JOIN " + modConstantes.gsDbRH + @"M_UNIDAD_OPERATIVA UOP
+            ON UOP.CODUNIOP = P.CODUNIOP
+        WHERE P.RUT = @RUT";
 
-        //' Recupera registros.
-        lsSql =
-            "SELECT " +
-            "P.IDUSUARIO, " +
-            "P.RUT, " +
-            "P.DV, " +
-            "P.NOMBRE, " +
-            "ISNULL(P.NOMBRE_SOCIAL,'') NOMBRE_SOCIAL, " +
-            "ISNULL(P.AP_PATERNO,'') AP_PATERNO, " +
-            "ISNULL(P.AP_MATERNO,'') AP_MATERNO, " +
-            "P.DIRECCION, " +
-            "P.FECHA_NACIMIENTO, " +
-            "P.SEXO, " +
-            "P.EST_CIVIL, " +
-            "P.IDREGION, " +
-            "P.IDCOMUNA, " +
-            "P.IDPREVISION, " +
-            "P.FONO1, " +
-            "P.FONO2, " +
-            "P.OBS_FONO1, " +
-            "P.OBS_FONO2, " +
-            "P.EMAIL, " +
-            "P.IDESTADO, " +
-            "P.F_H_CREA, " +
-            "UOP.DESCRIPCION AS CENTRO," +
-            "ISNULL(P.CODUNIOP,0) as IDCENTRO, " +
-            "P.OBSERVACION " +
-            "FROM " + modConstantes.gsDbRH + "M_USUARIOS P " +
-            "LEFT JOIN " + modConstantes.gsDbRH + "M_UNIDAD_OPERATIVA UOP ON UOP.CODUNIOP = P.CODUNIOP " +
-            "WHERE	(P.RUT = " + ls_rut + " ) ";
+        using (SqlConnection cn = bd.fnGetConnRH())
+        using (SqlCommand cmd = new SqlCommand(lsSql, cn))
+        {
+            cmd.Parameters.Add("@RUT", SqlDbType.VarChar).Value = ls_rut;
 
-        con = bd.fnGetConnRH();
-        aoCod = bd.Fill(con, lsSql);
-        con.Close();
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                da.Fill(aoCod);
+            }
+        }
+
         return aoCod;
     }
-
     public string mfExistePersona()
     {
         string lsRet = "";
@@ -385,7 +433,7 @@ public class ClassTrabajadores
         return aoDF;
     }
 
-    private string CalcularDV(int rut)
+    public string CalcularDV(int rut)
     {
         int suma = 0;
         int multiplicador = 2;

@@ -275,4 +275,148 @@ public class ClassPermisos
             }
         );
     }
+    #region Carga Permisos Excel
+    public void ValidarFilaPermisoExcel(DataRow fila)
+    {
+        SqlConnection cn = null;
+
+        try
+        {
+            int idUsuario = Convert.ToInt32(fila["IDUSUARIO"]);
+            int idTipoPermiso = Convert.ToInt32(fila["IDTIPOPERMISO"]);
+
+            DateTime fechaIni = Convert.ToDateTime(fila["FECHA_INI_VALIDADA"]);
+            DateTime fechaFin = Convert.ToDateTime(fila["FECHA_FIN_VALIDADA"]);
+
+            bool esParcial = idTipoPermiso == 3 && fila["DIAS_VALIDOS"] != DBNull.Value && Convert.ToDecimal(fila["DIAS_VALIDOS"]) == 0.5m;
+
+            string jornada = Convert.ToString(fila["JORNADA_PERMISO"]).Trim();
+
+            fila["HINICIO_VALIDADO"] = DBNull.Value;
+            fila["HTERMINO_VALIDADO"] = DBNull.Value;
+
+            if (esParcial && jornada != "M" && jornada != "T")
+            {
+                fila["ESTADO_VALIDACION"] = "PENDIENTE JORNADA";
+                fila["OBSERVACION"] = "Debe seleccionar jornada mañana o tarde.";
+                return;
+            }
+
+            cn = bd.fnGetConnRH();
+
+            using (SqlCommand cmd = new SqlCommand("dbo.PU_VALIDAR_PERMISO_EXCEL", cn))
+            {
+                cmd.CommandType = CommandType.StoredProcedure;
+
+                cmd.Parameters.Add("@IDUSUARIO", SqlDbType.Int).Value = idUsuario;
+                cmd.Parameters.Add("@IDTIPOPERMISO", SqlDbType.Int).Value = idTipoPermiso;
+                cmd.Parameters.Add("@FECHA_INI", SqlDbType.Date).Value = fechaIni.Date;
+                cmd.Parameters.Add("@FECHA_FIN", SqlDbType.Date).Value = fechaFin.Date;
+                cmd.Parameters.Add("@ES_PARCIAL", SqlDbType.Bit).Value = esParcial;
+                cmd.Parameters.Add("@JORNADA", SqlDbType.Char, 1).Value = esParcial ? (object)jornada : DBNull.Value;
+
+                DataSet ds = new DataSet();
+
+                using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+                {
+                    da.Fill(ds);
+                }
+
+                if (ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
+                {
+                    fila["ESTADO_VALIDACION"] = "ERROR";
+                    fila["OBSERVACION"] = "El procedimiento no devolvió resultados.";
+                    return;
+                }
+
+                DataRow resultado = ds.Tables[0].Rows[0];
+                bool valido = Convert.ToBoolean(resultado["VALIDO"]);
+
+                if (!valido)
+                {
+                    fila["DIAS_VALIDOS"] = 0;
+                    fila["ESTADO_VALIDACION"] = "ERROR";
+                    fila["OBSERVACION"] = resultado["MENSAJE"].ToString();
+                    return;
+                }
+
+                fila["DIAS_VALIDOS"] = resultado["DIAS_PERMISO"];
+                fila["ESTADO_VALIDACION"] = "VALIDADO";
+                fila["OBSERVACION"] = resultado["MENSAJE"].ToString();
+
+                // Recuperar horario de permisos administrativos parciales
+                if (esParcial)
+                {
+                    if (ds.Tables.Count < 2 || ds.Tables[1].Rows.Count != 1)
+                    {
+                        fila["ESTADO_VALIDACION"] = "ERROR";
+                        fila["OBSERVACION"] = "No fue posible recuperar el horario de la jornada.";
+                        return;
+                    }
+
+                    DataRow detalle = ds.Tables[1].Rows[0];
+
+                    if (!Convert.ToBoolean(detalle["VALIDO"]) || detalle["HORA_PERMISO_INI"] == DBNull.Value || detalle["HORA_PERMISO_FIN"] == DBNull.Value)
+                    {
+                        fila["ESTADO_VALIDACION"] = "ERROR";
+                        fila["OBSERVACION"] = detalle["MENSAJE"].ToString();
+                        return;
+                    }
+
+                    TimeSpan horaInicio = (TimeSpan)detalle["HORA_PERMISO_INI"];
+                    TimeSpan horaTermino = (TimeSpan)detalle["HORA_PERMISO_FIN"];
+                    fila["HINICIO_VALIDADO"] = fechaIni.Date.Add(horaInicio);
+                    fila["HTERMINO_VALIDADO"] = fechaIni.Date.Add(horaTermino);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            fila["ESTADO_VALIDACION"] = "ERROR";
+            fila["OBSERVACION"] = "Error al validar permiso: " + ex.Message;
+        }
+        finally
+        {
+            if (cn != null && cn.State != ConnectionState.Closed)
+                cn.Close();
+        }
+    }
+    public DataSet mfGuardarPermisoExcel()
+    {
+        return mfEjecutarSP("dbo.PU_GUARDAR_PERMISOS_EXCEL",
+            new SqlParameter("@IDTIPOPERMISO", SqlDbType.Int)
+            {
+                Value = li_idtipopermiso
+            },
+            new SqlParameter("@IDUSUARIO", SqlDbType.Int)
+            {
+                Value = li_idusuario
+            },
+            new SqlParameter("@FECHA_INI", SqlDbType.Date)
+            {
+                Value = ld_fecha_ini.Value.Date
+            },
+            new SqlParameter("@FECHA_FIN", SqlDbType.Date)
+            {
+                Value = ld_fecha_fin.Value.Date
+            },
+            new SqlParameter("@HINICIO", SqlDbType.DateTime)
+            {
+                Value = ld_hinicio.HasValue
+                    ? (object)ld_hinicio.Value : DBNull.Value
+            },
+            new SqlParameter("@HTERMINO", SqlDbType.DateTime)
+            {
+                Value = ld_htermino.HasValue
+                    ? (object)ld_htermino.Value : DBNull.Value
+            },
+            new SqlParameter("@DIAS", SqlDbType.Decimal)
+            {
+                Precision = 18,
+                Scale = 1,
+                Value = ld_dias.Value
+            }
+        );
+    }
+    #endregion
 }

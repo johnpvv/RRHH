@@ -4,6 +4,8 @@ using System.Data;
 using System.Globalization;
 using System.IO;
 using System.Web;
+using System.Web.Caching;
+using System.Web.UI;
 using System.Web.UI.WebControls;
 
 public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
@@ -13,6 +15,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     ClassTrabajadores usr = new ClassTrabajadores();
     ClassTurnos tur = new ClassTurnos();
     ClassExcel excel = new ClassExcel();
+    ClassExcelExportar exc = new ClassExcelExportar();
     protected void Page_Load(object sender, EventArgs e)
     {
         if (!IsPostBack)
@@ -403,7 +406,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
 
             DataRow primeraFila = detalle.Rows[0];
 
-            if (primeraFila["HORA_PERMISO_INI"] == DBNull.Value ||  primeraFila["HORA_PERMISO_FIN"] == DBNull.Value)
+            if (primeraFila["HORA_PERMISO_INI"] == DBNull.Value || primeraFila["HORA_PERMISO_FIN"] == DBNull.Value)
             {
                 MostrarMensajePermiso("No se pudieron obtener las horas calculadas del permiso.");
                 return;
@@ -467,7 +470,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
 
             if (per.lb_error)
             {
-                MostrarMensajePermiso( "El permiso quedó guardado, pero ocurrió un error al guardar el documento: " + per.ls_mensaje);
+                MostrarMensajePermiso("El permiso quedó guardado, pero ocurrió un error al guardar el documento: " + per.ls_mensaje);
                 return;
             }
         }
@@ -792,86 +795,363 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     #endregion
 
     #region carga Excel masivo
+
+    protected void dgData_RowDataBound(object sender, GridViewRowEventArgs e)
+    {
+        if (e.Row.RowType != DataControlRowType.DataRow)
+            return;
+
+        // 1. Colorear observación cuando el registro no está validado
+        string estado = Convert.ToString(DataBinder.Eval(e.Row.DataItem, "ESTADO_VALIDACION"));
+
+        if (estado != "VALIDADO" && estado != "GUARDADO")
+        {
+            // Celda 12: observación (mantener el índice de GridView actual)
+            e.Row.Cells[12].ForeColor = System.Drawing.Color.Red;
+            e.Row.Cells[12].Font.Bold = true;
+        }
+        if (estado == "GUARDADO")
+        {
+            e.Row.Cells[12].ForeColor = System.Drawing.Color.Green;
+            e.Row.Cells[12].Font.Bold = true;
+        }
+        // 2. Determinar si corresponde mostrar el selector de jornada
+        int idTipo = 0;
+        int.TryParse(Convert.ToString(DataBinder.Eval(e.Row.DataItem, "IDTIPOPERMISO")), out idTipo);
+
+        object valorDias = DataBinder.Eval(e.Row.DataItem, "DIAS_VALIDOS");
+
+        decimal dias = 0;
+        bool tieneDias = valorDias != null && valorDias != DBNull.Value && decimal.TryParse(Convert.ToString(valorDias), out dias);
+
+        bool esAdministrativoParcial = idTipo == 3 && tieneDias && dias == 0.5m;
+        // 3. Mostrar y restaurar el DropDownList
+        DropDownList ddl = e.Row.FindControl("ddlJornada") as DropDownList;
+        if (ddl != null)
+        {
+            ddl.Visible = esAdministrativoParcial;
+            if (esAdministrativoParcial)
+            {
+                string jornada = Convert.ToString(DataBinder.Eval(e.Row.DataItem, "JORNADA_PERMISO")).Trim();
+
+                ddl.ClearSelection();
+                if (!string.IsNullOrEmpty(jornada))
+                {
+                    ListItem item = ddl.Items.FindByValue(jornada);
+                    if (item != null)
+                        item.Selected = true;
+                }
+            }
+        }
+    }
+    private string ClaveCargaExcel
+    {
+        get
+        {
+            return Convert.ToString(ViewState["CLAVE_CARGA_EXCEL"]);
+        }
+        set
+        {
+            ViewState["CLAVE_CARGA_EXCEL"] = value;
+        }
+    }
+
+    private string ObtenerClaveCache()
+    {
+        if (string.IsNullOrEmpty(ClaveCargaExcel))
+            return null;
+
+        return "PERMISOS_EXCEL_" + ClaveCargaExcel;
+    }
+
+    private void GuardarDataTableTemporal(DataTable dt)
+    {
+        string identificador = Guid.NewGuid().ToString("N");
+
+        ClaveCargaExcel = identificador;
+
+        HttpRuntime.Cache.Insert(
+            ObtenerClaveCache(),
+            dt,
+            null,
+            DateTime.Now.AddMinutes(30),
+            Cache.NoSlidingExpiration
+        );
+    }
+
+    private DataTable ObtenerDataTableTemporal()
+    {
+        string clave = ObtenerClaveCache();
+
+        if (string.IsNullOrEmpty(clave))
+            return null;
+
+        return HttpRuntime.Cache[clave] as DataTable;
+    }
+    private void GuardarDataTableEnCache(DataTable dt)
+    {
+        string clave = ObtenerClaveCache();
+
+        if (string.IsNullOrEmpty(clave))
+            return;
+
+        HttpRuntime.Cache.Insert(
+            clave,
+            dt,
+            null,
+            DateTime.Now.AddMinutes(30),
+            Cache.NoSlidingExpiration
+        );
+    }
+
+    private void ActualizarResumenCarga(DataTable dt)
+    {
+        int validados = dt.Select("ESTADO_VALIDACION = 'VALIDADO'").Length;
+        int errores = dt.Select("ESTADO_VALIDACION = 'ERROR'").Length;
+        int pendientes = dt.Select("ESTADO_VALIDACION = 'PENDIENTE JORNADA' OR " + "ESTADO_VALIDACION = 'PENDIENTE BD'").Length;
+        lblResultado.Text =
+            "Registros: " + dt.Rows.Count +
+            " | Validados: " + validados +
+            " | Errores: " + errores +
+            " | Pendientes: " + pendientes;
+    }
+    protected void ddlJornada_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        try
+        {
+            DropDownList ddl = (DropDownList)sender;
+            GridViewRow row = (GridViewRow)ddl.NamingContainer;
+            DataTable dt = ObtenerDataTableTemporal();
+
+            if (dt == null)
+            {
+                mens.mensaje(Page, "La carga temporal expiró. Debe procesar nuevamente el Excel.");
+                return;
+            }
+
+            int indice = row.RowIndex;
+            if (indice < 0 || indice >= dt.Rows.Count)
+                return;
+
+            DataRow fila = dt.Rows[indice];
+            string jornada = ddl.SelectedValue;
+            if (jornada != "M" && jornada != "T")
+            {
+                fila["JORNADA_PERMISO"] = "";
+                fila["ESTADO_VALIDACION"] = "PENDIENTE JORNADA";
+                fila["OBSERVACION"] = "Debe seleccionar mañana o tarde.";
+            }
+            else
+            {
+                fila["JORNADA_PERMISO"] = jornada;
+
+                // Volver a validar el permiso contra SQL
+                per.ValidarFilaPermisoExcel(fila);
+            }
+            // Mantener el DataTable actualizado en Cache
+            GuardarDataTableEnCache(dt);
+            dgData.DataSource = dt;
+            dgData.DataBind();
+            ActualizarResumenCarga(dt);
+            pnlBtn.Visible = true;
+        }
+        catch (Exception ex)
+        {
+            mens.mensaje(Page, "Error al actualizar la jornada: " + ex.Message);
+            pnlBtn.Visible = false;
+        }
+    }
     protected void btnCargar_Click(object sender, EventArgs e)
     {
-        if (fuExcel.HasFile)////corregir
+        // Validar que se haya seleccionado un archivo
+        if (!fuExcel.HasFile)
         {
-            mens.mensaje(Page, "Debe seleccionar un archivo...");
+            mens.mensaje(Page, "Debe seleccionar un archivo Excel.");
             return;
         }
 
         string extension = Path.GetExtension(fuExcel.FileName).ToLower();
+
         if (extension != ".xlsx")
         {
             mens.mensaje(Page, "Sólo se permiten archivos Excel 2007 en adelante (.xlsx)");
             return;
         }
 
-        string archivo = Server.MapPath("~/TempExcel/");
+        string carpeta = Server.MapPath("~/TempExcel/");
+        string ruta = "";
 
-        if (!Directory.Exists(archivo))
+        try
         {
-            Directory.CreateDirectory(archivo);
+            if (!Directory.Exists(carpeta)) Directory.CreateDirectory(carpeta);
+            ruta = Path.Combine(carpeta, Guid.NewGuid().ToString() + extension);
+            fuExcel.SaveAs(ruta);
+            // Leer archivo Excel
+            DataTable dt = excel.LeerExcel(ruta);
+
+            if (dt == null || dt.Rows.Count == 0)
+            {
+                mens.mensaje(Page, "El archivo Excel no contiene registros.");
+                return;
+            }
+
+            // Validar estructura de columnas
+            string[] columnas =
+            {
+                "rut",
+                "vrut",
+                "codtipoausencia",
+                "fechainicio",
+                "fechatermino",
+                "glosaausencia",
+                "dias_ausencia"
+            };
+
+            string val = excel.ValidarColumnas(dt, columnas);
+
+            if (!string.IsNullOrEmpty(val))
+            {
+                lblResultado.Text = "Error al cargar el archivo: " + val;
+                lbMensaje.Text = "";
+                dgData.DataSource = null;
+                dgData.DataBind();
+
+                mens.mensaje(Page, "Hay un inconveniente con el archivo: " + val);
+                return;
+            }
+            // Agregar columnas auxiliares
+            excel.AgrColAuxPermisos(dt);
+
+            List<string> errores = excel.ValidarDatosPermisos(dt);
+
+            foreach (DataRow fila in dt.Rows)
+            {
+                if (Convert.ToString(fila["ESTADO_VALIDACION"]) == "PENDIENTE BD")
+                {
+                    per.ValidarFilaPermisoExcel(fila);
+                }
+            }
+            // Conservar el DataTable para los siguientes postbacks
+            GuardarDataTableTemporal(dt);
+
+            dgData.DataSource = dt;
+            dgData.DataBind();
+            ActualizarResumenCarga(dt);
+            pnlBtn.Visible = true;
+
+            if (errores.Count > 0)
+            {
+                lbMensaje.Text = "Se encontraron " + errores.Count + " registros con errores";
+            }
+            else
+            {
+                lbMensaje.Text = "Validación inicial completada. " + "Pendiente validación contra la base de datos.";
+            }
+
         }
-
-        string ruta = Path.Combine(archivo, Guid.NewGuid().ToString() + extension);
-        fuExcel.SaveAs(ruta);
-
-
-        DataTable dt = excel.LeerExcel(ruta);
-
-        string[] columnas = { "RUT_C", "NOMBRES", "CODIGO" }; //VALIDAR CONTENIDO COLUMNAS
-        string val = excel.ValidarColumnas(dt, columnas);
-
-        if (val != "")
+        catch (Exception ex)
         {
-            mens.mensaje(Page, "Hay un Inconveniente con el archivo: " + val);
-            this.lblResultado.Text = "Error al cargar el archivo: " + fuExcel.FileName + " (" + val + ")";
+            lblResultado.Text = "Error al procesar el archivo: Revise que las columnas sean las correctas.";
+            mens.mensaje(Page, "Error al leer el Excel: " + ex.Message);
+            pnlBtn.Visible = false;
+        }
+        finally
+        {
+            // Eliminar archivo temporal
+            if (!string.IsNullOrEmpty(ruta) && File.Exists(ruta))
+                File.Delete(ruta);
+        }
+    }
+    protected void btnGuardarPermisos_Click(object sender, EventArgs e)
+    {
+        DataTable dt = ObtenerDataTableTemporal();
+
+        if (dt == null || dt.Rows.Count == 0)
+        {
+            lbMensaje.Text = "La información de Excel ya no está disponible. Debe cargar nuevamente el archivo.";
             return;
         }
 
-        //List<string> erroresExcel = excel.ValidarDatosTurnos(dt);
-        //if (erroresExcel.Count > 0)
-        //{
-        //    this.lblResultado.Text = "";
-        //    dgData.DataSource = null;
-        //    dgData.DataBind();
-        //    this.lbMensaje.Text = "Se han encontrado los siguientes errores en el archivo Excel: <br/>";
-        //    foreach (string error in erroresExcel)
-        //    {
-        //        this.lbMensaje.Text += "• " + error + "<br/>";
-        //    }
-        //    return;
-        //}
+        int guardados = 0;
+        int rechazados = 0;
+        int pendientes = 0;
 
-        //List<string> erroresBD = excel.ValidarDatosBD(dt);
-        //if (erroresBD.Count > 0)
-        //{
-        //    this.lblResultado.Text = "";
-        //    dgData.DataSource = null;
-        //    dgData.DataBind();
-        //    this.lbMensaje.Text = "Se han encontrado los siguientes errores en los Datos del Archivo: <br/>";
-        //    foreach (string error in erroresBD)
-        //    {
-        //        this.lbMensaje.Text += "• " + error + "<br/>";
-        //    }
-        //    return;
-        //}
-        //tur.ls_iduselim = Session["user"].ToString();
-        ////string lsInsert = tur.mfCargaTurnos(dt);
-        //if (lsInsert != "")
-        //{
-        //    mens.mensaje(Page, "Hubo un error al insertar los registros: " + lsInsert);
-        //    this.lblResultado.Text = "Error al cargar el archivo: " + fuExcel.FileName + " (" + lsInsert + ")";
-        //    return;
-        //}
-        dgData.DataSource = dt;
-        dgData.DataBind();
-        this.lblResultado.Text = "Archivo cargado correctamente: " + fuExcel.FileName;
-        this.lbMensaje.Text = "";
-        File.Delete(ruta);
+        try
+        {
+            foreach (DataRow fila in dt.Rows)
+            {
+                string estado = Convert.ToString(fila["ESTADO_VALIDACION"]);
+
+                // Procesar solamente registros validados
+                if (estado != "VALIDADO")
+                    continue;
+
+                try
+                {
+                    // 1. Revalidar contra la base de datos
+                    per.ValidarFilaPermisoExcel(fila);
+                    estado = Convert.ToString(fila["ESTADO_VALIDACION"]);
+                    if (estado != "VALIDADO")
+                    {
+                        rechazados++;
+                        continue;
+                    }
+                    // 2. Preparar datos para guardar
+                    per.li_idtipopermiso = Convert.ToInt32(fila["IDTIPOPERMISO"]);
+                    per.li_idusuario = Convert.ToInt32(fila["IDUSUARIO"]);
+                    per.ld_fecha_ini = Convert.ToDateTime(fila["FECHA_INI_VALIDADA"]).Date;
+                    per.ld_fecha_fin = Convert.ToDateTime(fila["FECHA_FIN_VALIDADA"]).Date;
+                    per.ld_dias = Convert.ToDecimal(fila["DIAS_VALIDOS"]);
+                    per.ld_hinicio = fila["HINICIO_VALIDADO"] == DBNull.Value
+                        ? (DateTime?)null
+                        : Convert.ToDateTime(fila["HINICIO_VALIDADO"]);
+
+                    per.ld_htermino = fila["HTERMINO_VALIDADO"] == DBNull.Value
+                        ? (DateTime?)null
+                        : Convert.ToDateTime(fila["HTERMINO_VALIDADO"]);
+
+                    // 3. Insertar permiso
+                    DataSet ds = per.mfGuardarPermisoExcel();
+
+                    if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
+                    {
+                        throw new Exception("No se recibió el ID del permiso generado.");
+                    }
+
+                    // 4. Recuperar ID generado
+                    int idPermiso = Convert.ToInt32(ds.Tables[0].Rows[0]["IDPERMISO"]);
+                    fila["IDPERMISO_GENERADO"] = idPermiso;
+                    fila["ESTADO_VALIDACION"] = "GUARDADO";
+                    fila["OBSERVACION"] = "Permiso guardado correctamente. ID: " + idPermiso;
+                    guardados++;
+                }
+                catch (Exception exFila)
+                {
+                    fila["ESTADO_VALIDACION"] = "ERROR";
+                    fila["OBSERVACION"] = "Error al guardar: " + exFila.Message;
+                    rechazados++;
+                }
+            }
+            // Contar registros que quedaron pendientes
+            pendientes = dt.Select("ESTADO_VALIDACION = 'PENDIENTE JORNADA' OR ESTADO_VALIDACION = 'PENDIENTE BD'").Length;
+
+            // Actualizar Cache
+            GuardarDataTableEnCache(dt);
+            // Actualizar GridView
+            dgData.DataSource = dt;
+            dgData.DataBind();
+            // Mostrar resumen
+            lbMensaje.Text =
+                "Proceso finalizado. " +
+                "Guardados: " + guardados +
+                " | Rechazados: " + rechazados +
+                " | Pendientes: " + pendientes;
+        }
+        catch (Exception ex)
+        {
+            lbMensaje.Text = "Error durante el proceso de guardado: " + ex.Message;
+        }
     }
-
     protected void btnPlantilla_Click(object sender, EventArgs e)
     {
         string ruta = Server.MapPath("~/contenido/Plantillas/Plantilla_Permisos.xlsx");
@@ -892,4 +1172,30 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     }
     #endregion
 
+    #region exportar excel
+    protected void btnExportarExcel_Click(object sender, EventArgs e)
+    {
+        DataTable dt = ObtenerDataTableTemporal();
+        //DataSet ds = rlj.mfCalcularHorasTrabajador();
+        if (dt == null || dt.Rows.Count == 0)
+        {
+            mens.mensaje(Page, "No existen datos para exportar.");
+            return;
+        }
+
+        //excluir columnas
+        //exc.ColumnasExcluir.Add("IDUSUARIO");
+        //exc.ColumnasExcluir.Add("IDTURNOS");
+        //exc.ColumnasExcluir.Add("EXIGE_JORNADA");
+
+        ////solo formato hora
+        //exc.ColumnasSoloHora.Add("HORA_ENTRADA_TURNO");
+        //exc.ColumnasSoloHora.Add("HORA_SALIDA_TURNO");
+        //exc.ColumnasSoloHora.Add("ENTRADA_REAL");
+        //exc.ColumnasSoloHora.Add("SALIDA_REAL");
+        //exc.ColumnasSoloFecha.Add("FECHA");
+
+        exc.Exportar(dt, "Resultado_Importar_Permisos");
+    }
+    #endregion
 }

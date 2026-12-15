@@ -19,6 +19,7 @@
                     <asp:TreeNode Expanded="True" SelectAction="Expand" ImageUrl="~/imagenes/menu/home.png" Text="RR.HH." Value="0">
                         <asp:TreeNode Expanded="True" SelectAction="Expand" ImageUrl="~/imagenes/menu/ajustes.png" Text="Gestión RR.HH." Value="Gestión" ToolTip="Gestion RRHH">
                             <asp:TreeNode NavigateUrl="~/contenido/GestionRRHH/ListaTurnos.aspx" Target="main" ImageUrl="~/imagenes/menu/ajustesroles.png" Text="Gestión Turnos" ToolTip="Turnos" Value="MANT_ROLES"></asp:TreeNode>
+                            <asp:TreeNode NavigateUrl="~/contenido/GestionRRHH/ListaTurnosEspecial.aspx" Target="main" ImageUrl="~/imagenes/menu/compras.png" Text="Gestión Turnos <br> Especiales" ToolTip="Turnos Especiales" Value="MANT_ROLES"></asp:TreeNode>
                             <asp:TreeNode NavigateUrl="~/contenido/GestionRRHH/GestionTurnosExcel.aspx" Target="main" ImageUrl="~/imagenes/menu/firmas.png" Text="Cargar Turnos <br> desde Excel" ToolTip="Turnos" Value="MANT_ROLES"></asp:TreeNode>
                             <asp:TreeNode NavigateUrl="~/contenido/GestionRRHH/ListaHorarios.aspx" Target="main" ImageUrl="~/imagenes/menu/ajustesunidadoperativa.png" Text="Gestión Horarios" ToolTip="Horarios" Value="MANT_ROLES"></asp:TreeNode>
                             <asp:TreeNode NavigateUrl="~/contenido/GestionRRHH/GestionMarcaciones.aspx" Target="main" ImageUrl="~/imagenes/menu/ajustesroles.png" Text="Gestión Marcaciones" ToolTip="Marcaciones" Value="MANT_ROLES"></asp:TreeNode>

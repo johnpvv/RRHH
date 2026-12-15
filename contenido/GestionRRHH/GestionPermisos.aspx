@@ -14,7 +14,7 @@
             }
         }
         function mostrarNombreArchivo(input) {
-            var etiqueta = document.getElementById('nombreArchivoSeleccionado');
+            var etiqueta = document.getElementById('nombreArchivoExcel');
 
             if (input.files && input.files.length > 0) {
                 etiqueta.innerText = input.files[0].name;
@@ -441,7 +441,7 @@
                                         ID="fuExcel" runat="server"
                                         CssClass="input-archivo-oculto"
                                         onchange="mostrarNombreArchivo(this);"
-                                        accept=".xls,.xlsx" />
+                                        accept=".xlsx" />
                                     <span id="nombreArchivoExcel" class="nombre-archivo">Ningún archivo seleccionado            
                                     </span>
                                 </div>
@@ -452,16 +452,14 @@
                                 Text="Procesar Excel"
                                 CssClass="BotonPortalVerde"
                                 OnClick="btnCargar_Click"
-                                OnClientClick="return ConfirmarGuardar();" />
+                                OnClientClick="mostrarSpinner();" />
                             <asp:Button ID="btnPlantilla" runat="server"
                                 Text="Descargar Plantilla Ejemplo"
                                 CssClass="BotonPortalAmarillo"
                                 OnClick="btnPlantilla_Click" />
                         </div>
                         <div style="margin-top: 30px;">
-                            <asp:Label ID="lblResultado" runat="server" CssClass="textoNormLeft" />
-                            <br />
-                            <asp:Label ID="lbMensaje" runat="server" CssClass="textoNormLeft" />
+                            <asp:Label ID="lbMensaje" runat="server" CssClass="textoNormLeft" ForeColor="Red" />
                         </div>
                         <div class="campo">
                             <asp:GridView ID="dgData"
@@ -473,17 +471,59 @@
                                 CellPadding="6"
                                 EmptyDataText="No se ha cargado ningún dato al sistema"
                                 EmptyDataRowStyle-CssClass="textoEmpty"
-                                DataKeyNames="RUT">
+                                OnRowDataBound="dgData_RowDataBound">
                                 <Columns>
-                                    <asp:BoundField DataField="RUT" HeaderText="RUT" />
-                                    <asp:BoundField DataField="NOMBRES" HeaderText="Nombres" />
-                                    <asp:BoundField DataField="CODIGO_TURNO" HeaderText="Código Turno" />
+                                    <asp:BoundField DataField="FILA_EXCEL" HeaderText="Fila Excel" ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
+                                    <asp:BoundField DataField="rut" HeaderText="RUT" ItemStyle-Font-Bold="true" />
+                                    <asp:BoundField DataField="vrut" HeaderText="DV" ItemStyle-Font-Bold="true" />
+                                    <asp:BoundField DataField="nombre" HeaderText="Trabajador" />
+                                    <asp:BoundField DataField="codtipoausencia" HeaderText="Código Ausencia" />
+                                    <asp:BoundField DataField="IDTIPOPERMISO" HeaderText="ID Tipo RRHH" />
+                                    <asp:BoundField DataField="FECHA_INI_VALIDADA" HeaderText="Fecha Inicio" DataFormatString="{0:dd-MM-yyyy}" ItemStyle-Width="100px" />
+                                    <asp:BoundField DataField="FECHA_FIN_VALIDADA" HeaderText="Fecha Término" DataFormatString="{0:dd-MM-yyyy}" ItemStyle-Width="100px" />
+                                    <asp:BoundField DataField="dias_ausencia" HeaderText="Días Excel" />
+                                    <asp:BoundField DataField="DIAS_VALIDOS" HeaderText="Días Calculados" />
+                                    <asp:TemplateField HeaderText="Jornada">
+                                        <ItemTemplate>
+                                            <asp:DropDownList
+                                                ID="ddlJornada" runat="server" AutoPostBack="true" Width="100px"
+                                                OnSelectedIndexChanged="ddlJornada_SelectedIndexChanged"
+                                                AppendDataBoundItems="true"
+                                                CssClass="form-control"
+                                                onchange="guardarScroll();">
+                                                <asp:ListItem Value="">Elija</asp:ListItem>
+                                                <asp:ListItem Value="M">Mañana</asp:ListItem>
+                                                <asp:ListItem Value="T">Tarde</asp:ListItem>
+                                            </asp:DropDownList>
+                                        </ItemTemplate>
+                                        <ItemStyle HorizontalAlign="Center" />
+                                    </asp:TemplateField>
+                                    <asp:BoundField DataField="ESTADO_VALIDACION" HeaderText="Estado" ItemStyle-Font-Bold="true" />
+                                    <asp:BoundField DataField="OBSERVACION" HeaderText="Observación" />
                                 </Columns>
                                 <HeaderStyle CssClass="GridGralHeader" />
                                 <RowStyle CssClass="GridGralRow" />
                                 <AlternatingRowStyle CssClass="GridGralAltRow" />
                             </asp:GridView>
                         </div>
+                        <br />
+                        <asp:Label ID="lblResultado" runat="server" CssClass="textoNormLeft" />
+                        <br />
+                        <asp:Panel ID="pnlBtn" runat="server" Visible="false">
+                            <div class="botones-form">
+                                <asp:Button
+                                    ID="btnGuardarPermisos"
+                                    runat="server"
+                                    Text="Guardar permisos validados"
+                                    CssClass="BotonPortalAzul"
+                                    OnClick="btnGuardarPermisos_Click"
+                                    OnClientClick="return confirm('¿Desea guardar los permisos validados?');" />
+                                <asp:Button ID="btnExportarExcel" runat="server"
+                                    Text="Generar Excel de Resultados"
+                                    CssClass="BotonPortalVerde"
+                                    OnClick="btnExportarExcel_Click" />
+                            </div>
+                        </asp:Panel>
                     </div>
                 </ContentTemplate>
             </ajaxToolkit:TabPanel>
