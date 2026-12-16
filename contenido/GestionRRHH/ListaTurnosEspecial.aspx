@@ -77,7 +77,8 @@
                                     CommandName="Editar"
                                     CommandArgument='<%# Eval("IDTURNOS") %>'
                                     Width="22px"
-                                    Height="22px" />
+                                    Height="22px"
+                                    OnClientClick="mostrarSpinner();"/>
                             </ItemTemplate>
                             <ItemStyle HorizontalAlign="Left" VerticalAlign="Middle" Width="50px" />
                         </asp:TemplateField>

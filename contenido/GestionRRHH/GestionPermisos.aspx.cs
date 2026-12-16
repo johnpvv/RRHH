@@ -782,6 +782,26 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
                 return mime;
         }
     }
+    protected void dgPermisos_RowDataBound(object sender, GridViewRowEventArgs e)
+    {
+        if (e.Row.RowType != DataControlRowType.DataRow)
+            return;
+
+        // 1. Colorear observación cuando el registro esta anulado
+        string estado = Convert.ToString(DataBinder.Eval(e.Row.DataItem, "ESTADO"));
+
+        if (estado == "ANULADA")
+        {
+            e.Row.BackColor = System.Drawing.Color.LightPink;
+            e.Row.Cells[9].Font.Bold = true;
+            ImageButton btn = e.Row.FindControl("btnEditar") as ImageButton;
+            if (btn != null)
+            {
+                btn.Enabled = false;
+                btn.CssClass = "Disable";
+            }
+        }
+    }
     #endregion
 
     #region MENSAJES
@@ -812,9 +832,22 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         }
         if (estado == "GUARDADO")
         {
-            e.Row.Cells[12].ForeColor = System.Drawing.Color.Green;
+            e.Row.BackColor = System.Drawing.Color.LightGreen;
             e.Row.Cells[12].Font.Bold = true;
         }
+        bool jornadaModificada = false;
+
+        object valorModificado = DataBinder.Eval(e.Row.DataItem, "JORNADA_MODIFICADA");
+
+        if (valorModificado != null && valorModificado != DBNull.Value)
+            jornadaModificada = Convert.ToBoolean(valorModificado);
+
+        // Colorear filas cuya jornada fue modificada
+        if (jornadaModificada && estado != "GUARDADO")
+        {
+            e.Row.BackColor = System.Drawing.Color.LightYellow;
+        }
+
         // 2. Determinar si corresponde mostrar el selector de jornada
         int idTipo = 0;
         int.TryParse(Convert.ToString(DataBinder.Eval(e.Row.DataItem, "IDTIPOPERMISO")), out idTipo);
@@ -841,6 +874,8 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
                     if (item != null)
                         item.Selected = true;
                 }
+                // Bloquear jornada cuando el permiso ya fue guardado
+                ddl.Enabled = estado != "GUARDADO";
             }
         }
     }
@@ -944,14 +979,17 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             else
             {
                 fila["JORNADA_PERMISO"] = jornada;
-
+                // Marcar que el usuario modificó la jornada
+                fila["JORNADA_MODIFICADA"] = true;
                 // Volver a validar el permiso contra SQL
                 per.ValidarFilaPermisoExcel(fila);
             }
             // Mantener el DataTable actualizado en Cache
             GuardarDataTableEnCache(dt);
+
             dgData.DataSource = dt;
             dgData.DataBind();
+
             ActualizarResumenCarga(dt);
             pnlBtn.Visible = true;
         }
@@ -1041,7 +1079,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
 
             if (errores.Count > 0)
             {
-                lbMensaje.Text = "Se encontraron " + errores.Count + " registros con errores";
+                lbMensaje.Text = "Se encontraron registros con errores, debe revisar para que se puedan cargar al sistema.";
             }
             else
             {
@@ -1141,11 +1179,8 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             dgData.DataSource = dt;
             dgData.DataBind();
             // Mostrar resumen
-            lbMensaje.Text =
-                "Proceso finalizado. " +
-                "Guardados: " + guardados +
-                " | Rechazados: " + rechazados +
-                " | Pendientes: " + pendientes;
+            lbMensaje.Text = "Proceso finalizado. " + "Guardados: " + guardados + " | Rechazados: " + rechazados + " | Pendientes: " + pendientes;
+            CargarPermisos();
         }
         catch (Exception ex)
         {
@@ -1176,7 +1211,6 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     protected void btnExportarExcel_Click(object sender, EventArgs e)
     {
         DataTable dt = ObtenerDataTableTemporal();
-        //DataSet ds = rlj.mfCalcularHorasTrabajador();
         if (dt == null || dt.Rows.Count == 0)
         {
             mens.mensaje(Page, "No existen datos para exportar.");
@@ -1198,4 +1232,5 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         exc.Exportar(dt, "Resultado_Importar_Permisos");
     }
     #endregion
+
 }

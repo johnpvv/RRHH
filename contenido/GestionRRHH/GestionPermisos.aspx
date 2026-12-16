@@ -149,7 +149,8 @@
                                 EmptyDataText="No se encontraron permisos."
                                 EmptyDataRowStyle-CssClass="textoEmpty"
                                 OnPageIndexChanging="dgPermisos_PageIndexChanging"
-                                OnRowCommand="dgPermisos_RowCommand">
+                                OnRowCommand="dgPermisos_RowCommand"
+                                OnRowDataBound="dgPermisos_RowDataBound">
                                 <Columns>
                                     <asp:BoundField DataField="IDPERMISO" HeaderText="N°" />
                                     <asp:BoundField DataField="RUT_C" HeaderText="RUT" />
@@ -490,7 +491,7 @@
                                                 OnSelectedIndexChanged="ddlJornada_SelectedIndexChanged"
                                                 AppendDataBoundItems="true"
                                                 CssClass="form-control"
-                                                onchange="guardarScroll();">
+                                                onchange="guardarScroll();mostrarSpinner();">
                                                 <asp:ListItem Value="">Elija</asp:ListItem>
                                                 <asp:ListItem Value="M">Mañana</asp:ListItem>
                                                 <asp:ListItem Value="T">Tarde</asp:ListItem>
@@ -507,7 +508,9 @@
                             </asp:GridView>
                         </div>
                         <br />
-                        <asp:Label ID="lblResultado" runat="server" CssClass="textoNormLeft" />
+                        <div class="campo">
+                            <asp:Label ID="lblResultado" runat="server" CssClass="textoNormLeft" />
+                        </div>
                         <br />
                         <asp:Panel ID="pnlBtn" runat="server" Visible="false">
                             <div class="botones-form">
@@ -517,7 +520,7 @@
                                     Text="Guardar permisos validados"
                                     CssClass="BotonPortalAzul"
                                     OnClick="btnGuardarPermisos_Click"
-                                    OnClientClick="return confirm('¿Desea guardar los permisos validados?');" />
+                                    OnClientClick="if (!confirm('¿Desea guardar los permisos validados?')) return false; mostrarSpinner(); return true;" />
                                 <asp:Button ID="btnExportarExcel" runat="server"
                                     Text="Generar Excel de Resultados"
                                     CssClass="BotonPortalVerde"

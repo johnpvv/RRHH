@@ -42,7 +42,6 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
                     Session.Add("lbNvo", true);
                     nuevo = true;
                     this.btn_habilitar.Enabled = false;
-                    this.TabPanel2.Visible = false;
                     this.TabPanel3.Enabled = false;
                     this.TabPanel4.Enabled = false;
                     chkTipo.Checked = true;
@@ -57,7 +56,7 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
                     tur.ls_turno = this.hdIdTurno.Value;
                     tur.ls_codigo = "";
                     tur.ls_descrip = "";
-                    aoDs = tur.mfBuscarTurnos();
+                    aoDs = tur.mfBuscarTurnosEsp();
                     if (aoDs != null && aoDs.Tables.Count > 0)
                     {
                         if (aoDs.Tables[0].Rows.Count > 0)
@@ -83,16 +82,9 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
                             if (aoDs.Tables[0].Rows[0]["TIPO_TURNO"].ToString() == "1")
                             {
                                 this.chkTipo.Checked = true;
-                                this.TabPanel2.Enabled = false;
-                                this.TabPanel2.Visible = false;
-                                mfDevuelveFecha();//ssaber que mes y año es el turno para desplegar el grid
+                                this.chkTipo.Enabled = false;
+                                mfDevuelveFecha();//ssaber que mes y año es el turno revisar para turno dinamico
                                 cargaTurnoMes();
-                            }
-                            else
-                            {
-                                this.TabPanel3.Enabled = false;
-                                this.TabPanel3.Visible = false;
-                                cargaTurnoSemana();
                             }
                             this.LbTitulo.Text = aoDs.Tables[0].Rows[0]["CODIGO"].ToString();
                             tur.ls_turno = hdIdTurno.Value;
@@ -145,6 +137,7 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
         tur.ls_descrip = this.TxtDescr.Text.Trim();
         tur.ls_codigo = this.txtCod.Text.Trim().ToUpper();
         tur.ls_idturno = this.hdIdTurno.Value;
+        tur.ls_turno_esp = "1";
 
         if (this.chkFer.Checked)
         {
@@ -159,15 +152,10 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
             tur.ls_tipo = "1";
             this.TabPanel3.Enabled = true;
         }
-        else
-        {
-            tur.ls_tipo = "1";
-            //this.TabPanel2.Enabled = false;
-        }
 
         if (nuevo)
         {
-            lsID = tur.mfCrearTurnos();
+            lsID = tur.mfCrearTurnosEsp();
         }
         else
         {
@@ -221,11 +209,10 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
         this.btnAplicarPatron.Enabled = !bloquear;
         this.btnGuardarMes.Enabled = !bloquear;
         this.btn_habilitar.Enabled = !bloquear;
-        this.btnGuardarDetalle.Enabled = !bloquear;
         this.ddlPatron.Enabled = !bloquear;
         this.ddlMes.Enabled = !bloquear;
         this.ddlAnio.Enabled = !bloquear;
-        this.chkTipo.Enabled = !bloquear;
+        //this.chkTipo.Enabled = !bloquear;
     }
     #endregion
 
@@ -259,36 +246,6 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
             Response.Redirect("~/contenido/frmerrgen.aspx");
         }
     }
-    protected void btnGuardarDetalle_Click(object sender, EventArgs e)
-    {
-        string ret = "";
-        foreach (GridViewRow row in dgSemana.Rows)
-        {
-            string idTurnoDia = dgSemana.DataKeys[row.RowIndex]["IDTURNODIA"].ToString();
-            string idDia = dgSemana.DataKeys[row.RowIndex]["IDDIA"].ToString();
-            CheckBox chkTrabaja = (CheckBox)row.FindControl("chkTrabaja");
-            DropDownList ddlHorario = (DropDownList)row.FindControl("ddlHorario");
-            bool trabaja = chkTrabaja.Checked;
-            int idHorario = 0;
-            if (ddlHorario.SelectedValue != "")
-                idHorario = Convert.ToInt32(ddlHorario.SelectedValue);
-            tur.ls_idturnodia = idTurnoDia;
-            tur.ls_idturno = this.hdIdTurno.Value;
-            tur.ls_iddia = idDia;
-            tur.ls_idhora = idHorario.ToString();
-            ret += tur.mfGuardarDiaTurno(trabaja);
-        }
-        if (ret != "")
-        {
-            this.lblResultado.Text = " <img src='../../../imagenes/close.png'/> Ha Ocurrido un error: " + ret;
-            return;
-        }
-        mens.mensaje(Page, "Turno Actualizado con Exito.. ");
-        this.lblResultado.Text = "<img src='../../../imagenes/check.png'/> Turno Actualizado con Exito..";
-    }
-    #endregion
-
-    #region Turno por dia
     private void CambiarEstadoTurno()
     {
         string asEstado = "2";
@@ -310,110 +267,6 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
             }
             mens.mensaje(Page, "Registro Actualizado con Exito.. ");
         }
-    }
-    private void cargaTurnoSemana()
-    {
-        tur.ls_turno = this.hdIdTurno.Value;
-        dgSemana.DataSource = tur.mfBuscarTurnoDia();
-        dgSemana.DataBind();
-    }
-    protected void dgSemana_RowDataBound(object sender, GridViewRowEventArgs e)
-    {
-        if (e.Row.RowType == DataControlRowType.DataRow)
-        {
-            DropDownList ddl = (DropDownList)e.Row.FindControl("ddlHorario");
-            CheckBox chk = (CheckBox)e.Row.FindControl("chkTrabaja");
-            TextBox txtIni = (TextBox)e.Row.FindControl("txtIni");
-            TextBox txtFin = (TextBox)e.Row.FindControl("txtFin");
-            TextBox txtHr = (TextBox)e.Row.FindControl("txtHr");
-            DataRowView dr = (DataRowView)e.Row.DataItem;
-            //Llenar horarios
-            ddl.DataSource = hor.mfBuscarHoras().Tables[0];
-            ddl.DataTextField = "DESCRIPCION";
-            ddl.DataValueField = "IDHORA";
-            ddl.DataBind();
-            ddl.Items.Insert(0, new ListItem("--Seleccione--", ""));
-            if (dr["IDHORA"] != DBNull.Value)
-            {
-                chk.Checked = true;
-                ddl.SelectedValue = dr["IDHORA"].ToString();
-                txtIni.Text = Convert.ToDateTime(dr["HORA_INI"]).ToString("HH:mm");
-                txtFin.Text = Convert.ToDateTime(dr["HORA_FIN"]).ToString("HH:mm");
-                txtHr.Text = dr["HORA"].ToString() + "h, " + dr["MINUTO"].ToString() + "m";
-            }
-            else
-            {
-                chk.Checked = false;
-                ddl.Enabled = false;
-                txtIni.Text = "";
-                txtFin.Text = "";
-                txtHr.Text = "";
-            }
-        }
-        CalcularTotalTurno();
-    }
-    protected void chkTrabaja_CheckedChanged(object sender, EventArgs e)
-    {
-        CheckBox chk = (CheckBox)sender;
-        GridViewRow row = (GridViewRow)chk.NamingContainer;
-        DropDownList ddl = (DropDownList)row.FindControl("ddlHorario");
-        ddl.Enabled = chk.Checked;
-        if (!chk.Checked)
-        {
-            ddl.SelectedIndex = 0;
-            ((TextBox)row.FindControl("txtIni")).Text = "";
-            ((TextBox)row.FindControl("txtFin")).Text = "";
-            ((TextBox)row.FindControl("txtHr")).Text = "";
-        }
-        CalcularTotalTurno();
-    }
-    protected void ddlHorario_SelectedIndexChanged(object sender, EventArgs e)
-    {
-        DropDownList ddl = (DropDownList)sender;
-        GridViewRow row = (GridViewRow)ddl.NamingContainer;
-        TextBox txtIni = (TextBox)row.FindControl("txtIni");
-        TextBox txtFin = (TextBox)row.FindControl("txtFin");
-        TextBox txtHr = (TextBox)row.FindControl("txtHr");
-        if (ddl.SelectedValue == "")
-        {
-            txtIni.Text = "";
-            txtFin.Text = "";
-            txtHr.Text = "";
-            return;
-        }
-        hor.ls_idhora = ddl.SelectedValue;
-        DataSet ds = hor.mfBuscarHoraID();
-        if (ds.Tables[0].Rows.Count > 0)
-        {
-            txtIni.Text = Convert.ToDateTime(ds.Tables[0].Rows[0]["HORA_INI"]).ToString("HH:mm");
-            txtFin.Text = Convert.ToDateTime(ds.Tables[0].Rows[0]["HORA_FIN"]).ToString("HH:mm");
-            txtHr.Text = ds.Tables[0].Rows[0]["HORA"].ToString() + "h, " + ds.Tables[0].Rows[0]["MINUTO"].ToString() + "m";
-        }
-        CalcularTotalTurno();
-    }
-    private void CalcularTotalTurno()
-    {
-        int totalMinutos = 0;
-        foreach (GridViewRow fila in dgSemana.Rows)
-        {
-            if (fila.RowType != DataControlRowType.DataRow)
-            {
-                continue;
-            }
-            CheckBox chk = (CheckBox)fila.FindControl("chkTrabaja");
-            DropDownList ddl = (DropDownList)fila.FindControl("ddlHorario");
-
-            if (chk == null || ddl == null)
-                continue;
-
-            if (chk.Checked && ddl.SelectedValue != "0")
-            {
-                totalMinutos += ObtenerMinutosHorario(ddl.SelectedValue);
-            }
-        }
-        int totalHoras = totalMinutos / 60;
-        int minutos = totalMinutos % 60;
-        lblTotal.Text = "Total Jornada Semanal: " + totalHoras + " horas, " + minutos + " minutos";
     }
     #endregion
 
@@ -559,7 +412,7 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
     }
     #endregion
 
-    #region Turno Mensual
+    #region Turno Mensual dinamico (se suman los dias y meses pero con el mismo idturno)
 
     public DataTable GenerarMes(int anio, int mes)
     {

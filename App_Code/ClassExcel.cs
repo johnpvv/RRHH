@@ -286,6 +286,9 @@ public class ClassExcel
         if (!dt.Columns.Contains("IDPERMISO_GENERADO"))
             dt.Columns.Add("IDPERMISO_GENERADO", typeof(int));
 
+        if (!dt.Columns.Contains("JORNADA_MODIFICADA"))
+            dt.Columns.Add("JORNADA_MODIFICADA", typeof(bool));
+
         // 2. Crear columna con número de fila original del Excel
         dt.Columns.Add("FILA_EXCEL", typeof(int));
         int numeroFila = 2;

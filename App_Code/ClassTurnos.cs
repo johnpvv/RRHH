@@ -37,6 +37,7 @@ public class ClassTurnos
     public string ls_tipo { get; set; }
     public string ls_mes { get; set; }
     public string ls_anio { get; set; }
+    public string ls_turno_esp { get; set; }
 
     public DataSet mfGenerarMeses()
     {
@@ -132,7 +133,7 @@ public class ClassTurnos
             "END AS TIPO_TURNO_P," +
             "ISNULL(T.TIPO_TURNO,0) AS TIPO_TURNO " +
             "FROM " + modConstantes.gsDbRH + "M_TURNOS T " +
-            "WHERE 1=1 " +
+            "WHERE 1=1 AND ISNULL(T.TURNO_ESP,0) <> 1" +
             lsWhe +
             " ORDER BY T.IDTURNOS DESC";
 
@@ -199,7 +200,7 @@ public class ClassTurnos
             "T.IDTURNOS, " +
             "ISNULL(T.FERIADOS,0) FERIADOS, " +
             "T.DESCRIPCION AS TURNO, " +
-            "'' AS FECHA, "+
+            "'' AS FECHA, " +
             "D.IDDIA, " +
             "D.DESCRIPCION AS DIA, " +
             "H.IDHORA, " +
@@ -260,10 +261,10 @@ public class ClassTurnos
             "   ELSE 'S/E' " +
             "END AS ESTADO " +
             "FROM " + modConstantes.gsDbRH + "M_TURNO_USUARIOS TU " +
-            "INNER JOIN " + modConstantes.gsDbRH + "M_TURNOS T " +"ON T.IDTURNOS = TU.IDTURNOS " +
-            "INNER JOIN " + modConstantes.gsDbRH + "M_TURNO_DIA TD " +"ON TD.IDTURNOS = T.IDTURNOS " +
-            "LEFT JOIN " + modConstantes.gsDbRH + "TG_DIAS D " +"ON D.IDDIA = TD.IDDIA " +
-            "LEFT JOIN " + modConstantes.gsDbRH + "TG_HORAS H " +"ON H.IDHORA = TD.IDHORA " +
+            "INNER JOIN " + modConstantes.gsDbRH + "M_TURNOS T " + "ON T.IDTURNOS = TU.IDTURNOS " +
+            "INNER JOIN " + modConstantes.gsDbRH + "M_TURNO_DIA TD " + "ON TD.IDTURNOS = T.IDTURNOS " +
+            "LEFT JOIN " + modConstantes.gsDbRH + "TG_DIAS D " + "ON D.IDDIA = TD.IDDIA " +
+            "LEFT JOIN " + modConstantes.gsDbRH + "TG_HORAS H " + "ON H.IDHORA = TD.IDHORA " +
             "WHERE 1=1 " +
             lsWhe +
             " AND TU.IDESTADO = 1 " +
@@ -523,7 +524,7 @@ public class ClassTurnos
             ls_user + ", " +
             "GETDATE(), " +
             "1, " +
-            "'Asignado por user id:  "+ ls_iduselim + "')";
+            "'Asignado por user id:  " + ls_iduselim + "')";
         con = bd.fnGetConn();
         lsRes = bd.ExecuteScalar(con, lsSql);
         con.Close();
@@ -723,6 +724,80 @@ public class ClassTurnos
         con.Close();
 
         return ds;
+    }
+    #endregion
+    #region turnos especiales
+    public DataSet mfBuscarTurnosEsp()
+    {
+        string lsSql;
+        string lsWhe = "";
+        DataSet ds;
+
+        if (ls_descrip != "")
+        {
+            lsWhe += " AND T.DESCRIPCION LIKE '%" + ls_descrip + "%'";
+        }
+
+        if (ls_codigo != "")
+        {
+            lsWhe += " AND T.CODIGO = '" + ls_codigo + "'";
+        }
+
+        if (ls_turno != "")
+        {
+            lsWhe += " AND T.IDTURNOS = '" + ls_turno + "'";
+        }
+
+        lsSql =
+            "SELECT " +
+            "T.IDTURNOS, " +
+            "T.DESCRIPCION, " +
+            "ISNULL(T.FERIADOS,0) FERIADOS, " +
+            "CASE " +
+            "   WHEN T.IDESTADO = 1 THEN 'ACTIVO' " +
+            "   WHEN T.IDESTADO = 3 THEN 'INACTIVO' " +
+            "   ELSE 'S/E' " +
+            "END ESTADO, " +
+            "T.F_H_CREACION, " +
+            "T.CODIGO, " +
+            "CASE " +
+            "   WHEN ISNULL(T.TIPO_TURNO,0) = 0 THEN 'Turno Normal' " +
+            "   WHEN ISNULL(T.TIPO_TURNO,0) = 1 THEN 'Turno Mensual' " +
+            "   ELSE 'Turno Especial' " +
+            "END AS TIPO_TURNO_P," +
+            "ISNULL(T.TIPO_TURNO,0) AS TIPO_TURNO " +
+            "FROM " + modConstantes.gsDbRH + "M_TURNOS T " +
+            "WHERE 1=1 AND ISNULL(T.TURNO_ESP,0) = 1 " +
+            lsWhe +
+            " ORDER BY T.IDTURNOS DESC";
+
+        con = bd.fnGetConn();
+        ds = bd.Fill(con, lsSql);
+        con.Close();
+
+        return ds;
+    }
+    public string mfCrearTurnosEsp()
+    {
+        string lsSql;
+        string lsRes = "";
+
+        lsSql = "INSERT INTO " + modConstantes.gsDbRH + "M_TURNOS " +
+                "(DESCRIPCION, CODIGO, IDESTADO, F_H_CREACION, FERIADOS, TIPO_TURNO, TURNO_ESP) " +
+                "VALUES (" +
+                "'" + ls_descrip + "', " +
+                "'" + ls_codigo + "', " +
+                "1, " +
+                "GETDATE()," +
+                " " + ls_fer + ", " +
+                " " + ls_tipo + ", " +
+                " " + ls_turno_esp + ");" +
+                "SELECT CAST(SCOPE_IDENTITY() AS INT);";
+
+        con = bd.fnGetConn();
+        lsRes = bd.ExecuteScalar(con, lsSql);
+        con.Close();
+        return lsRes;
     }
     #endregion
 }

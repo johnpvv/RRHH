@@ -43,7 +43,7 @@ public partial class contenido_Administracion_ListaTurnos : System.Web.UI.Page
         tur.ls_codigo = this.txtCod.Text;
         tur.ls_descrip = this.txtDescr.Text;
         tur.ls_turno = "";
-        dgData.DataSource = tur.mfBuscarTurnos();
+        dgData.DataSource = tur.mfBuscarTurnosEsp();
         dgData.DataBind();
     }
     private void CrearTurno()
