@@ -1,4 +1,4 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" CodeFile="GestionTurnosEspecial.aspx.cs" Inherits="contenido_GestionRRHH_GestionTurnos" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeFile="GestionTurnosEspecial.aspx.cs" Inherits="contenido_GestionRRHH_GestionTurnosEspecial" %>
 
 <%@ Register Assembly="AjaxControlToolkit" Namespace="AjaxControlToolkit" TagPrefix="ajaxToolkit" %>
 
@@ -144,17 +144,21 @@
                             <td class="TextoRigth" style="width: 50px;">Año:
                             </td>
                             <td class="TextoLeft" style="width: 50px;">
-                                <asp:DropDownList ID="ddlAnio" runat="server" Width="80px" CssClass="form-control">
+                                <asp:DropDownList ID="ddlAnio" runat="server" Width="80px" 
+                                    CssClass="form-control" AutoPostBack="true" 
+                                    OnTextChanged="ddlAnio_TextChanged" OnChange="mostrarSpinner();">
                                 </asp:DropDownList>
                             </td>
                             <td class="TextoRigth" style="width: 50px;">Mes:
                             </td>
                             <td class="TextoLeft" style="width: 200px;">
-                                <asp:DropDownList ID="ddlMes" runat="server" Width="150px" CssClass="form-control">
+                                <asp:DropDownList ID="ddlMes" runat="server" Width="150px" 
+                                    CssClass="form-control" AutoPostBack="true" 
+                                    OnTextChanged="ddlMes_TextChanged" OnChange="mostrarSpinner();">
                                 </asp:DropDownList>
                                 <asp:Button ID="btnGenerarMes" runat="server"
                                     CssClass="BotonPortalVerde" OnClientClick="mostrarSpinner();"
-                                    OnClick="btnGenerarMes_Click" Text="Cargar Mes" />
+                                    OnClick="btnGenerarMes_Click" Text="Mostrar Turnos Mes" />
                             </td>
                             <td class="TextoRigth" style="width: 80px;">Rellenar:</td>
                             <td class="TextoLeft" style="width: 200px;">

@@ -8,12 +8,14 @@ using System.Text.RegularExpressions;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
+public partial class contenido_GestionRRHH_GestionTurnosEspecial : System.Web.UI.Page
 {
     Mensaje mens = new Mensaje();
     Usuarios usr = new Usuarios();
     ClassTurnos tur = new ClassTurnos();
     ClassHorarios hor = new ClassHorarios();
+    ClassFeriado fer = new ClassFeriado();
+    private HashSet<DateTime> feriados = new HashSet<DateTime>();
     static bool nuevo;
     protected void Page_Load(object sender, EventArgs e)
     {
@@ -83,12 +85,13 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
                             {
                                 this.chkTipo.Checked = true;
                                 this.chkTipo.Enabled = false;
-                                mfDevuelveFecha();//ssaber que mes y año es el turno revisar para turno dinamico
+                                CargarFeriados();
+                                //mfDevuelveFecha();//ssaber que mes y año es el turno revisar para turno dinamico
                                 cargaTurnoMes();
                             }
                             this.LbTitulo.Text = aoDs.Tables[0].Rows[0]["CODIGO"].ToString();
                             tur.ls_turno = hdIdTurno.Value;
-                            mfActivaBtn(tur.mfTieneUsrAsig());//activar/desactivar botones si tiene usuarios asignados el turno
+                            mfActivaBtn(tur.mfTieneUsrAsig());//activar/desactivar boton Habilitar si tiene usuario asignado el turno
                             mfCargaUser();
                             mfCargaUserDisp();
                         }
@@ -122,6 +125,28 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
         ddlAnio.DataBind();
         ddlAnio.SelectedValue = DateTime.Now.Year.ToString();
 
+    }
+    private void CargarFeriados()
+    {
+        fer.ls_anio = ddlAnio.SelectedValue;
+        DataSet ds = fer.mfBuscar();
+        feriados.Clear();
+        if (ds == null || ds.Tables.Count == 0) return;
+        foreach (DataRow dr in ds.Tables[0].Rows)
+        {
+            DateTime fecha;
+            if (DateTime.TryParse(dr["FECHA"].ToString(), out fecha))
+                feriados.Add(fecha.Date);
+        }
+    }
+    protected void ddlAnio_TextChanged(object sender, EventArgs e)
+    {
+        cargaTurnoMes();
+    }
+
+    protected void ddlMes_TextChanged(object sender, EventArgs e)
+    {
+        cargaTurnoMes();
     }
     protected void btn_Agregar_Click(object sender, EventArgs e)
     {
@@ -205,14 +230,9 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
     }
     private void mfActivaBtn(bool bloquear)
     {
-        this.btnGenerarMes.Enabled = !bloquear;
-        this.btnAplicarPatron.Enabled = !bloquear;
-        this.btnGuardarMes.Enabled = !bloquear;
+        // Un turno especial asignado debe seguir permitiendo editar su calendario mes a mes.
+        // Solo se bloquea el cambio de estado mientras tenga una persona asignada.
         this.btn_habilitar.Enabled = !bloquear;
-        this.ddlPatron.Enabled = !bloquear;
-        this.ddlMes.Enabled = !bloquear;
-        this.ddlAnio.Enabled = !bloquear;
-        //this.chkTipo.Enabled = !bloquear;
     }
     #endregion
 
@@ -449,7 +469,7 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
     }
     protected void btnGenerarMes_Click(object sender, EventArgs e)
     {
-        mfLlenaMes();
+        cargaTurnoMes();
     }
     protected void mfLlenaMes()
     {
@@ -484,7 +504,14 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
 
         //pintamos lo de la bd
         tur.ls_turno = this.hdIdTurno.Value;
-        DataSet dsDetalle = tur.mfBuscarDetalleTurnoMes();
+        int anio;
+        int mes;
+        if (!int.TryParse(ddlAnio.SelectedValue, out anio) || !int.TryParse(ddlMes.SelectedValue, out mes) || dgMes.Rows.Count == 0)
+            return;
+
+        DataSet dsDetalle = tur.mfBuscarDetalleTurnoMesEsp(anio, mes);
+        if (dsDetalle == null || dsDetalle.Tables.Count == 0)
+            return;
 
         foreach (GridViewRow fila in dgMes.Rows)
         {
@@ -516,12 +543,15 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
     {
         if (e.Row.RowType != DataControlRowType.DataRow)
             return;
-        DateTime fecha = Convert.ToDateTime(DataBinder.Eval(e.Row.DataItem, "FECHA"));
+        DateTime fecha;
+        if (!DateTime.TryParse(DataBinder.Eval(e.Row.DataItem, "FECHA").ToString(), out fecha))
+            return;
 
-        // Identificar fin de semana
-        if (fecha.DayOfWeek == DayOfWeek.Saturday || fecha.DayOfWeek == DayOfWeek.Sunday)
+        // Identificar fin de semana o feriados
+        if (fecha.DayOfWeek == DayOfWeek.Saturday || fecha.DayOfWeek == DayOfWeek.Sunday || feriados.Contains(fecha.Date))
         {
-            e.Row.CssClass = "GridMesFinSemana";
+            e.Row.CssClass = "calendario-feriado";
+            e.Row.ToolTip = "Feriado o Fin de Semana";
         }
 
         DropDownList ddlHorario = (DropDownList)e.Row.FindControl("ddlHorarioMes");
@@ -770,14 +800,18 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
 
             int idDia;
             int idHora;
+            int anioSeleccionado;
+            int mesSeleccionado;
             DateTime fecha;
 
             if (!int.TryParse(hdIdDia.Value, out idDia))
                 return "Existe un día con ID inválido.";
             if (!int.TryParse(ddl.SelectedValue, out idHora))
                 return "Existe un horario inválido.";
-            if (!DateTime.TryParse(hdFecha.Value, out fecha))
+            if (!DateTime.TryParseExact(hdFecha.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out fecha))
                 return "Existe una fecha inválida.";
+            if (!int.TryParse(ddlAnio.SelectedValue, out anioSeleccionado) || !int.TryParse(ddlMes.SelectedValue, out mesSeleccionado) || fecha.Year != anioSeleccionado || fecha.Month != mesSeleccionado)
+                return "Existe una fecha fuera del mes seleccionado.";
 
             DataRow dr = dt.NewRow();
             dr["IDDIA"] = idDia;
@@ -785,12 +819,15 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
             dr["FECHA"] = fecha;
             dt.Rows.Add(dr);
         }
-        if (dt.Rows.Count == 0)
-            return "Debe seleccionar al menos un día trabajado.";
-
+        int anio;
+        int mes;
         dsDetalle.Tables.Add(dt);
         tur.ls_idturno = this.hdIdTurno.Value;
-        return tur.mfGuardarDetalleMes(dsDetalle);
+
+        if (!int.TryParse(ddlAnio.SelectedValue, out anio) || !int.TryParse(ddlMes.SelectedValue, out mes))
+            return "Debe seleccionar un año y un mes válidos.";
+
+        return tur.mfGuardarDetalleMesEsp(dsDetalle, anio, mes);
     }
     protected void btnGuardarDetalleMes_Click(object sender, EventArgs e)
     {
@@ -805,18 +842,18 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
         mens.mensaje(Page, "Turno mensual guardado correctamente.");
         this.lblResultadoM.Text = "<img src='../../../imagenes/check.png'/> Turno mensual guardado correctamente...";
     }
-    protected void mfDevuelveFecha()
-    {
-        tur.ls_idturno = this.hdIdTurno.Value;
-        DataSet dsFecha = tur.mfDevuelveFechaTurnoMes();
+    //protected void mfDevuelveFecha()
+    //{
+    //    tur.ls_idturno = this.hdIdTurno.Value;
+    //    DataSet dsFecha = tur.mfDevuelveFechaTurnoMes();
 
-        if (dsFecha != null && dsFecha.Tables.Count > 0 && dsFecha.Tables[0].Rows.Count > 0)
-        {
-            DateTime fecha = Convert.ToDateTime(dsFecha.Tables[0].Rows[0]["FECHA"]);
-            ddlAnio.SelectedValue = fecha.Year.ToString();
-            ddlMes.SelectedValue = fecha.Month.ToString();
-        }
-    }
+    //    if (dsFecha != null && dsFecha.Tables.Count > 0 && dsFecha.Tables[0].Rows.Count > 0)
+    //    {
+    //        DateTime fecha = Convert.ToDateTime(dsFecha.Tables[0].Rows[0]["FECHA"]);
+    //        ddlAnio.SelectedValue = fecha.Year.ToString();
+    //        ddlMes.SelectedValue = fecha.Month.ToString();
+    //    }
+    //}
 
     #endregion
 }

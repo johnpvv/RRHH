@@ -14,6 +14,8 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
     Usuarios usr = new Usuarios();
     ClassTurnos tur = new ClassTurnos();
     ClassHorarios hor = new ClassHorarios();
+    ClassFeriado fer = new ClassFeriado();
+    private HashSet<DateTime> feriados = new HashSet<DateTime>();
     static bool nuevo;
     protected void Page_Load(object sender, EventArgs e)
     {
@@ -83,6 +85,7 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
                                 this.chkTipo.Checked = true;
                                 this.TabPanel2.Enabled = false;
                                 this.TabPanel2.Visible = false;
+                                CargarFeriados();
                                 mfDevuelveFecha();//ssaber que mes y año es el turno para desplegar el grid
                                 cargaTurnoMes();
                             }
@@ -128,6 +131,19 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
         ddlAnio.DataBind();
         ddlAnio.SelectedValue = DateTime.Now.Year.ToString();
 
+    }
+    private void CargarFeriados()
+    {
+        fer.ls_anio = ddlAnio.SelectedValue;
+        DataSet ds = fer.mfBuscar();
+        feriados.Clear();
+        if (ds == null || ds.Tables.Count == 0) return;
+        foreach (DataRow dr in ds.Tables[0].Rows)
+        {
+            DateTime fecha;
+            if (DateTime.TryParse(dr["FECHA"].ToString(), out fecha))
+                feriados.Add(fecha.Date);
+        }
     }
     protected void btn_Agregar_Click(object sender, EventArgs e)
     {
@@ -657,10 +673,11 @@ public partial class contenido_GestionRRHH_GestionTurnos : System.Web.UI.Page
             return;
         DateTime fecha = Convert.ToDateTime(DataBinder.Eval(e.Row.DataItem, "FECHA"));
 
-        // Identificar fin de semana
-        if (fecha.DayOfWeek == DayOfWeek.Saturday || fecha.DayOfWeek == DayOfWeek.Sunday)
+        // Identificar fin de semana o feriados
+        if (fecha.DayOfWeek == DayOfWeek.Saturday || fecha.DayOfWeek == DayOfWeek.Sunday || feriados.Contains(fecha.Date))
         {
-            e.Row.CssClass = "GridMesFinSemana";
+            e.Row.CssClass = "calendario-feriado";
+            e.Row.ToolTip = "Feriado o Fin de Semana";
         }
 
         DropDownList ddlHorario = (DropDownList)e.Row.FindControl("ddlHorarioMes");

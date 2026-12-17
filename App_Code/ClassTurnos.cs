@@ -308,7 +308,7 @@ public class ClassTurnos
         string lsRes;
 
         lsSql =
-            "SELECT COUNT(*) " +
+            "SELECT COUNT(IDTURNOS) " +
             "FROM " + modConstantes.gsDbRH + "M_TURNO_USUARIOS " +
             "WHERE IDTURNOS = " + ls_turno + " " +
             "AND IDESTADO = 1";
@@ -798,6 +798,109 @@ public class ClassTurnos
         lsRes = bd.ExecuteScalar(con, lsSql);
         con.Close();
         return lsRes;
+    }
+    public string mfGuardarDetalleMesEsp(DataSet dsDetalle, int anio, int mes)
+    {
+        if (dsDetalle == null || dsDetalle.Tables.Count == 0)
+            return "No existen detalles para guardar.";
+        if (anio < 2020 || anio > 2100 || mes < 1 || mes > 12)
+            return "El año o mes seleccionado no es válido.";
+
+        DateTime fechaInicio = new DateTime(anio, mes, 1);
+        DateTime fechaFin = fechaInicio.AddMonths(1);
+        SqlTransaction tran = null;
+
+        try
+        {
+            con = bd.fnGetConn();
+            if (con == null)
+                return "No fue posible conectarse a la base de datos.";
+
+            tran = con.BeginTransaction();
+            using (SqlCommand cmdEliminar = new SqlCommand(
+                "DELETE FROM " + modConstantes.gsDbRH + "M_TURNO_DIA " +
+                "WHERE IDTURNOS = @idTurno AND FECHA >= @fechaInicio AND FECHA < @fechaFin;", con, tran))
+            {
+                cmdEliminar.Parameters.Add("@idTurno", SqlDbType.Int).Value = Convert.ToInt32(ls_idturno);
+                cmdEliminar.Parameters.Add("@fechaInicio", SqlDbType.DateTime).Value = fechaInicio;
+                cmdEliminar.Parameters.Add("@fechaFin", SqlDbType.DateTime).Value = fechaFin;
+                cmdEliminar.ExecuteNonQuery();
+            }
+
+            foreach (DataRow dr in dsDetalle.Tables[0].Rows)
+            {
+                int idDia = Convert.ToInt32(dr["IDDIA"]);
+                int idHora = Convert.ToInt32(dr["IDHORA"]);
+                DateTime fecha = Convert.ToDateTime(dr["FECHA"]);
+                if (fecha < fechaInicio || fecha >= fechaFin)
+                    throw new InvalidOperationException("Hay una fecha fuera del mes seleccionado.");
+
+                using (SqlCommand cmdInsertar = new SqlCommand(
+                    "INSERT INTO " + modConstantes.gsDbRH + "M_TURNO_DIA " +
+                    "(IDTURNOS, IDDIA, IDHORA, F_H_CREACION, IDESTADO, FECHA) " +
+                    "VALUES (@idTurno, @idDia, @idHora, GETDATE(), 1, @fecha);", con, tran))
+                {
+                    cmdInsertar.Parameters.Add("@idTurno", SqlDbType.Int).Value = Convert.ToInt32(ls_idturno);
+                    cmdInsertar.Parameters.Add("@idDia", SqlDbType.Int).Value = idDia;
+                    cmdInsertar.Parameters.Add("@idHora", SqlDbType.Int).Value = idHora;
+                    cmdInsertar.Parameters.Add("@fecha", SqlDbType.DateTime).Value = fecha.Date;
+                    cmdInsertar.ExecuteNonQuery();
+                }
+            }
+
+            tran.Commit();
+            return "";
+        }
+        catch (Exception ex)
+        {
+            if (tran != null)
+            {
+                try { tran.Rollback(); }
+                catch { }
+            }
+            return ex.Message;
+        }
+        finally
+        {
+            if (con != null)
+                con.Close();
+        }
+    }
+    public DataSet mfBuscarDetalleTurnoMesEsp(int anio, int mes)
+    {
+        DateTime fechaInicio = new DateTime(anio, mes, 1);
+        DateTime fechaFin = fechaInicio.AddMonths(1);
+        string lsSql =
+            "SELECT TD.IDTURNODIA, TD.IDDIA, TD.FECHA, D.DESCRIPCION AS DIA, " +
+            "TD.IDHORA, H.HORA_INI, H.HORA_FIN, H.HORA, H.MINUTO " +
+            "FROM " + modConstantes.gsDbRH + "M_TURNO_DIA TD " +
+            "LEFT JOIN " + modConstantes.gsDbRH + "TG_HORAS H ON H.IDHORA = TD.IDHORA " +
+            "LEFT JOIN " + modConstantes.gsDbRH + "TG_DIAS D ON D.IDDIA = TD.IDDIA " +
+            "WHERE TD.IDTURNOS = @idTurno AND TD.FECHA >= @fechaInicio " +
+            "AND TD.FECHA < @fechaFin AND TD.IDESTADO <> 3 ORDER BY TD.FECHA";
+
+        con = bd.fnGetConn();
+        if (con == null)
+            return null;
+        try
+        {
+            using (SqlCommand cmd = new SqlCommand(lsSql, con))
+            {
+                cmd.Parameters.Add("@idTurno", SqlDbType.Int).Value = Convert.ToInt32(ls_turno);
+                cmd.Parameters.Add("@fechaInicio", SqlDbType.DateTime).Value = fechaInicio;
+                cmd.Parameters.Add("@fechaFin", SqlDbType.DateTime).Value = fechaFin;
+                using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+                {
+                    DataSet ds = new DataSet();
+                    da.Fill(ds);
+                    return ds;
+                }
+            }
+        }
+        finally
+        {
+            con.Close();
+        }
     }
     #endregion
 }
