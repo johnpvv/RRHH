@@ -109,48 +109,6 @@ public class ClassTrabajadores
         con.Close();
         return ds;
     }
-    //public DataSet ConsultarID()
-    //{
-    //    DataSet aoCod;
-
-    //    string lsSql;
-
-    //    //' Recupera registros.
-    //    lsSql =
-    //        "SELECT " +
-    //        "P.IDUSUARIO, " +
-    //        "P.RUT, " +
-    //        "P.DV, " +
-    //        "P.NOMBRE, " +
-    //        "ISNULL(P.NOMBRE_SOCIAL,'') NOMBRE_SOCIAL, " +
-    //        "ISNULL(P.AP_PATERNO,'') AP_PATERNO, " +
-    //        "ISNULL(P.AP_MATERNO,'') AP_MATERNO, " +
-    //        "P.DIRECCION, " +
-    //        "P.FECHA_NACIMIENTO, " +
-    //        "P.SEXO, " +
-    //        "P.EST_CIVIL, " +
-    //        "P.IDREGION, " +
-    //        "P.IDCOMUNA, " +
-    //        "P.IDPREVISION, " +
-    //        "P.FONO1, " +
-    //        "P.FONO2, " +
-    //        "P.OBS_FONO1, " +
-    //        "P.OBS_FONO2, " +
-    //        "P.EMAIL, " +
-    //        "P.IDESTADO, " +
-    //        "P.F_H_CREA, " +
-    //        "UOP.DESCRIPCION AS CENTRO," +
-    //        "ISNULL(P.CODUNIOP,0) as IDCENTRO, " +
-    //        "P.OBSERVACION " +
-    //        "FROM " + modConstantes.gsDbRH + "M_USUARIOS P " +
-    //        "LEFT JOIN " + modConstantes.gsDbRH + "M_UNIDAD_OPERATIVA UOP ON UOP.CODUNIOP = P.CODUNIOP " +
-    //        "WHERE	(P.RUT = " + ls_rut + " ) ";
-
-    //    con = bd.fnGetConnRH();
-    //    aoCod = bd.Fill(con, lsSql);
-    //    con.Close();
-    //    return aoCod;
-    //}
     public DataSet ConsultarID()
     {
         DataSet aoCod = new DataSet();

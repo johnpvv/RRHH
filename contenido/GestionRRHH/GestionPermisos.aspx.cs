@@ -32,6 +32,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     private void CargarTiposPermiso()
     {
         DataSet ds = per.mfBuscarTiposPermiso();
+
         if (per.lb_error)
         {
             mens.mensaje(Page, per.ls_mensaje);
@@ -40,12 +41,27 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
 
         if (ds != null && ds.Tables.Count > 0)
         {
+            // Tipos de permiso
             ddlTipoPermiso.DataSource = ds.Tables[0];
             ddlTipoPermiso.DataTextField = "DESCRIPCION";
             ddlTipoPermiso.DataValueField = "IDTIPOPERMISO";
             ddlTipoPermiso.DataBind();
+
+            // Agregar atributo según la duración del permiso.
+            foreach (DataRow fila in ds.Tables[0].Rows)
+            {
+                string idTipo = fila["IDTIPOPERMISO"].ToString();
+                ListItem item = ddlTipoPermiso.Items.FindByValue(idTipo);
+
+                if (item != null)
+                {
+                    item.Attributes["data-tipo-duracion"] = fila["TIPO_DURACION"].ToString();
+                }
+            }
+
             ddlTipoPermiso.Items.Insert(0, new ListItem("-- Seleccione --", "0"));
 
+            // Búsqueda global de permisos
             ddlBuscarTipo.DataSource = ds.Tables[0];
             ddlBuscarTipo.DataTextField = "DESCRIPCION";
             ddlBuscarTipo.DataValueField = "IDTIPOPERMISO";
@@ -191,11 +207,16 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
     #endregion
 
     #region BUSCAR TRABAJADOR
+
     protected void btnBuscarTrabajador_Click(object sender, EventArgs e)
     {
+        CargarTiposPermiso();
         hdPermisoValidado.Value = "0";
         btnGuardarPermiso.Enabled = false;
         pnlResultadoValidacion.Visible = false;
+
+        hdIdUsuario.Value = "";
+        lblTrabajador.Text = "";
 
         if (string.IsNullOrWhiteSpace(txtRutTrabajador.Text))
         {
@@ -203,13 +224,49 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             return;
         }
 
-        usr.ls_rut = txtRutTrabajador.Text.Trim();
+        // Normalizar RUT.
+        string rutCompleto = txtRutTrabajador.Text.Trim().Replace(".", "").Replace(" ", "").ToUpper();
+        string[] partes = rutCompleto.Split('-');
+
+        if (partes.Length != 2)
+        {
+            MostrarMensajePermiso("Ingrese un RUT válido. Ejemplo: 12345678-9.");
+            return;
+        }
+
+        int rut;
+
+        if (!int.TryParse(partes[0], out rut))
+        {
+            MostrarMensajePermiso("La parte numérica del RUT no es válida.");
+            return;
+        }
+
+        string dvIngresado = partes[1];
+
+        if (dvIngresado.Length != 1)
+        {
+            MostrarMensajePermiso("El dígito verificador no es válido.");
+            return;
+        }
+
+        // Validar dígito verificador utilizando el método existente.
+        string dvCalculado = usr.CalcularDV(rut).ToString().ToUpper();
+
+        if (dvIngresado != dvCalculado)
+        {
+            MostrarMensajePermiso("El RUT ingresado no es válido. Verifique el dígito verificador.");
+            return;
+        }
+
+        // Consultar utilizando solamente la parte numérica.
+        usr.ls_rut = rut.ToString();
         DataSet ds = usr.ConsultarID();
 
         if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
         {
-            hdIdUsuario.Value = "";
             lblTrabajador.Text = "Trabajador no encontrado.";
+            MostrarMensajePermiso("No se encontró un trabajador con ese RUT.");
             return;
         }
 
@@ -217,15 +274,19 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         hdIdUsuario.Value = dr["IDUSUARIO"].ToString();
         txtRutTrabajador.Text = dr["RUT"].ToString() + "-" + dr["DV"].ToString();
         lblTrabajador.Text = (dr["NOMBRE"].ToString() + " " + dr["AP_PATERNO"].ToString() + " " + dr["AP_MATERNO"].ToString()).Trim();
+        lblMensajePermiso.Text = "";
+        lblMensajePermiso.Visible = false;
     }
-
     #endregion
 
     #region GUARDAR / EDITAR PERMISOS
+
     private void CargarPermisoEdicion(int idPermiso)
     {
+        CargarTiposPermiso();
         per.li_idusuario_web = Convert.ToInt32(Session["user"].ToString());
         per.li_idpermiso = idPermiso;
+
         // Limpiar filtros para consultar solamente por ID.
         per.li_idusuario = 0;
         per.li_idtipopermiso = 0;
@@ -253,11 +314,9 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
 
         DataRow fila = ds.Tables[0].Rows[0];
 
-        // Identificadores.
         hdIdPermiso.Value = fila["IDPERMISO"].ToString();
         hdIdUsuario.Value = fila["IDUSUARIO"].ToString();
 
-        // Trabajador.
         txtRutTrabajador.Text = fila["RUT_C"].ToString();
         lblTrabajador.Text = fila["TRABAJADOR"].ToString();
 
@@ -265,12 +324,16 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         ddlTipoPermiso.SelectedValue = fila["IDTIPOPERMISO"].ToString();
 
         // Fechas.
-        txtFechaInicio.Text = Convert.ToDateTime(fila["FECHA_INI"]).ToString("yyyy-MM-dd");
+        DateTime fechaInicio = Convert.ToDateTime(fila["FECHA_INI"]);
+        DateTime fechaFin = Convert.ToDateTime(fila["FECHA_FIN"]);
 
-        txtFechaFin.Text = Convert.ToDateTime(fila["FECHA_FIN"]).ToString("yyyy-MM-dd");
+        txtFechaInicio.Text = fechaInicio.ToString("yyyy-MM-dd");
+        txtFechaFin.Text = fechaFin.ToString("yyyy-MM-dd");
 
         // Horas.
-        if (fila["HINICIO"] != DBNull.Value && fila["HTERMINO"] != DBNull.Value)
+        bool tieneHoras = fila["HINICIO"] != DBNull.Value && fila["HTERMINO"] != DBNull.Value;
+
+        if (tieneHoras)
         {
             DateTime inicio = Convert.ToDateTime(fila["HINICIO"]);
             DateTime termino = Convert.ToDateTime(fila["HTERMINO"]);
@@ -283,9 +346,19 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             txtHoraTermino.Text = "";
         }
 
-        // Modalidad: pendiente de determinar mañana/tarde
-        // mediante comparación con el horario del turno.
-        ddlJornadaPermiso.SelectedValue = fila["HINICIO"] == DBNull.Value ? "C" : "C";
+        // Modalidad inicial.
+        // Se debe revisar la limitación indicada más abajo.
+        decimal dias = fila["DIAS"] != DBNull.Value ? Convert.ToDecimal(fila["DIAS"]) : 1m;
+
+        if (!tieneHoras || dias >= 1m)
+        {
+            ddlJornadaPermiso.SelectedValue = "C";
+        }
+        else
+        {
+            // Inferencia provisoria: una duración inferior a una jornada, puede ser media jornada o un permiso por horas.
+            ddlJornadaPermiso.SelectedValue = "H";
+        }
 
         // Recuperar documentos existentes.
         per.li_idpermiso = idPermiso;
@@ -295,6 +368,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             bool tieneDocumentos = dsDocumentos.Tables[0].Rows.Count > 0;
             rpDocumentosActuales.DataSource = dsDocumentos.Tables[0];
             rpDocumentosActuales.DataBind();
+
             pnlDocumentosActuales.Visible = tieneDocumentos;
             cntDoc.Text = dsDocumentos.Tables[0].Rows.Count.ToString();
         }
@@ -303,133 +377,283 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             rpDocumentosActuales.DataSource = null;
             rpDocumentosActuales.DataBind();
             pnlDocumentosActuales.Visible = false;
+            cntDoc.Text = "0";
         }
-        // El usuario debe volver a validar antes de guardar.
+
+        // Siempre debe volver a validar antes de guardar.
         hdPermisoValidado.Value = "0";
         btnGuardarPermiso.Enabled = false;
         pnlResultadoValidacion.Visible = false;
+
         btnAnularPermiso.Visible = true;
     }
-    protected void btnGuardarPermiso_Click(object sender, EventArgs e)
+
+    protected void btnValidarHorario_Click(object sender, EventArgs e)
     {
+        ValidarPermiso(false);
+    }
+
+    private bool ValidarPermiso(bool esGuardado)
+    {
+        hdPermisoValidado.Value = "0";
+        btnGuardarPermiso.Enabled = false;
+        pnlResultadoValidacion.Visible = false;
+
+        dgDetalleValidacion.DataSource = null;
+        dgDetalleValidacion.DataBind();
+
         if (string.IsNullOrEmpty(hdIdUsuario.Value))
         {
-            MostrarMensajePermiso("Debe seleccionar un trabajador.");
-            return;
+            MostrarMensajePermiso("Primero debe seleccionar un trabajador.");
+            return false;
         }
 
         if (ddlTipoPermiso.SelectedValue == "0")
         {
-            MostrarMensajePermiso("Debe seleccionar el tipo de permiso.");
-            return;
+            MostrarMensajePermiso("Debe seleccionar un tipo de permiso.");
+            return false;
         }
 
-        DateTime fechaInicio, fechaFin;
+        DateTime fechaInicio;
+        DateTime fechaFin;
 
         if (!DateTime.TryParseExact(txtFechaInicio.Text, "yyyy-MM-dd",
             CultureInfo.InvariantCulture, DateTimeStyles.None, out fechaInicio))
         {
             MostrarMensajePermiso("Debe ingresar una fecha de inicio válida.");
-            return;
+            return false;
         }
 
         if (!DateTime.TryParseExact(txtFechaFin.Text, "yyyy-MM-dd",
             CultureInfo.InvariantCulture, DateTimeStyles.None, out fechaFin))
         {
             MostrarMensajePermiso("Debe ingresar una fecha de término válida.");
-            return;
+            return false;
         }
 
         if (fechaFin < fechaInicio)
         {
             MostrarMensajePermiso("La fecha de término no puede ser anterior a la fecha de inicio.");
-            return;
+            return false;
         }
 
         string jornada = ddlJornadaPermiso.SelectedValue;
         bool esParcial = jornada == "M" || jornada == "T";
+        bool esPorHoras = jornada == "H";
 
-        // Preparar datos para validar nuevamente.
+        TimeSpan horaInicio = TimeSpan.Zero;
+        TimeSpan horaTermino = TimeSpan.Zero;
+
+        if (esParcial || esPorHoras)
+        {
+            if (fechaInicio.Date != fechaFin.Date)
+            {
+                MostrarMensajePermiso("Los permisos parciales o por horas deben corresponder a un solo día.");
+                return false;
+            }
+        }
+
+        if (esPorHoras)
+        {
+            if (!TimeSpan.TryParse(txtHoraInicio.Text, out horaInicio) ||
+                !TimeSpan.TryParse(txtHoraTermino.Text, out horaTermino))
+            {
+                MostrarMensajePermiso("Debe ingresar una hora de inicio y término válidas.");
+                return false;
+            }
+
+            if (horaTermino <= horaInicio)
+            {
+                MostrarMensajePermiso("La hora de término debe ser posterior a la hora de inicio.");
+                return false;
+            }
+        }
+
+        // Preparar parámetros para validar.
         per.li_idpermiso = string.IsNullOrEmpty(hdIdPermiso.Value) ? 0 : Convert.ToInt32(hdIdPermiso.Value);
 
         per.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
         per.li_idtipopermiso = Convert.ToInt32(ddlTipoPermiso.SelectedValue);
+
         per.ld_fecha_ini = fechaInicio;
         per.ld_fecha_fin = fechaFin;
-        per.lb_es_parcial = esParcial;
-        per.ls_jornada = esParcial ? jornada : null;
 
-        // Validar nuevamente antes de guardar.
-        DataSet dsValidacion = per.mfValidarHorarioPermiso();
+        per.lb_es_parcial = esParcial;
+        per.ls_jornada = jornada;
+
+        // Para modalidad H, enviar las horas ingresadas.
+        // Para las demás modalidades, dejar los parámetros vacíos.
+        per.li_hora_permiso_ini = esPorHoras ? (TimeSpan?)horaInicio : null;
+        per.li_hora_permiso_fin = esPorHoras ? (TimeSpan?)horaTermino : null;
+        DataSet ds = per.mfValidarHorarioPermiso();
 
         if (per.lb_error)
         {
+            lblResultadoValidacion.Text = per.ls_mensaje;
+            lblResultadoValidacion.ForeColor = System.Drawing.Color.Red;
+            pnlResultadoValidacion.Visible = true;
             MostrarMensajePermiso(per.ls_mensaje);
-            return;
+            return false;
         }
 
-        if (dsValidacion == null || dsValidacion.Tables.Count < 2 || dsValidacion.Tables[0].Rows.Count == 0)
+        if (ds == null || ds.Tables.Count < 2 || ds.Tables[0].Rows.Count == 0)
         {
-            MostrarMensajePermiso("No se pudo validar el horario del permiso.");
-            return;
+            MostrarMensajePermiso("No se obtuvo respuesta de la validación del permiso.");
+            return false;
         }
 
-        DataRow resumen = dsValidacion.Tables[0].Rows[0];
-
+        DataRow resumen = ds.Tables[0].Rows[0];
         bool valido = Convert.ToBoolean(resumen["VALIDO"]);
+        decimal dias = Convert.ToDecimal(resumen["DIAS_PERMISO"]);
+        lblMinutosPermiso.Text = resumen["MINUTOS_PERMISO"].ToString();
+
+        // No redondear los días calculados por SQL.
+        lblDiasPermiso.Text = dias.ToString("0.####");
+        lblResultadoValidacion.Text = resumen["MENSAJE"].ToString();
+        lblResultadoValidacion.ForeColor = valido ? System.Drawing.Color.Green : System.Drawing.Color.Red;
+        dgDetalleValidacion.DataSource = ds.Tables[1];
+        dgDetalleValidacion.DataBind();
+
+        if (ds.Tables[1].Rows.Count > 0)
+        {
+            DataRow detalle = ds.Tables[1].Rows[0];
+
+            if (detalle["HORA_PERMISO_INI"] != DBNull.Value &&
+                detalle["HORA_PERMISO_FIN"] != DBNull.Value)
+            {
+                TimeSpan horaIni = (TimeSpan)detalle["HORA_PERMISO_INI"];
+                TimeSpan horaFin = (TimeSpan)detalle["HORA_PERMISO_FIN"];
+
+                // En modalidad H mantenemos lo ingresado por el usuario.
+                // En C, M y T mostramos el horario calculado por SQL.
+                if (!esPorHoras)
+                {
+                    txtHoraInicio.Text = horaIni.ToString(@"hh\:mm");
+                    txtHoraTermino.Text = horaFin.ToString(@"hh\:mm");
+                }
+            }
+        }
+
+        pnlResultadoValidacion.Visible = true;
+        hdPermisoValidado.Value = valido ? "1" : "0";
+        btnGuardarPermiso.Enabled = valido;
 
         if (!valido)
         {
-            hdPermisoValidado.Value = "0";
-            btnGuardarPermiso.Enabled = false;
-
             MostrarMensajePermiso(Convert.ToString(resumen["MENSAJE"]));
-            return;
+            return false;
         }
 
-        // Recuperar los datos calculados por la validación.
-        decimal dias = Convert.ToDecimal(resumen["DIAS_PERMISO"]);
+        lblMensajePermiso.Text = "";
+        lblMensajePermiso.Visible = false;
 
+        return true;
+    }
+
+    protected void btnGuardarPermiso_Click(object sender, EventArgs e)
+    {
+        // Validar nuevamente antes de guardar.
+        if (!ValidarPermiso(true))
+            return;
+
+        DateTime fechaInicio = DateTime.ParseExact(txtFechaInicio.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        DateTime fechaFin = DateTime.ParseExact(txtFechaFin.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        string jornada = ddlJornadaPermiso.SelectedValue;
+        bool esPorHoras = jornada == "H";
+
+        // Recuperar horas.
         DateTime? horaInicio = null;
         DateTime? horaTermino = null;
 
-        // Para permisos parciales, utilizar las horas calculadas por SQL.
-        if (esParcial)
+        if (esPorHoras)
         {
-            DataTable detalle = dsValidacion.Tables[1];
+            TimeSpan horaIni = TimeSpan.Parse(txtHoraInicio.Text);
+            TimeSpan horaFin = TimeSpan.Parse(txtHoraTermino.Text);
 
-            if (detalle.Rows.Count == 0)
+            horaInicio = fechaInicio.Date.Add(horaIni);
+            horaTermino = fechaInicio.Date.Add(horaFin);
+        }
+        else
+        {
+            // Para C, M y T, utilizar las horas calculadas por SQL.
+            // Se vuelve a obtener el resultado de la validación para no depender de valores redondeados o de controles visuales.
+            per.li_idpermiso = string.IsNullOrEmpty(hdIdPermiso.Value) ? 0 : Convert.ToInt32(hdIdPermiso.Value);
+            per.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
+            per.li_idtipopermiso = Convert.ToInt32(ddlTipoPermiso.SelectedValue);
+            per.ld_fecha_ini = fechaInicio;
+            per.ld_fecha_fin = fechaFin;
+            per.lb_es_parcial = jornada == "M" || jornada == "T";
+            per.ls_jornada = jornada;
+
+            DataSet dsValidacion = per.mfValidarHorarioPermiso();
+
+            if (per.lb_error || dsValidacion == null ||
+                dsValidacion.Tables.Count < 2 ||
+                dsValidacion.Tables[0].Rows.Count == 0 ||
+                !Convert.ToBoolean(dsValidacion.Tables[0].Rows[0]["VALIDO"]))
+            {
+                MostrarMensajePermiso("No fue posible confirmar nuevamente la validación del permiso.");
+                return;
+            }
+
+            if (dsValidacion.Tables[1].Rows.Count == 0)
             {
                 MostrarMensajePermiso("La validación no entregó el detalle horario del permiso.");
                 return;
             }
 
-            DataRow primeraFila = detalle.Rows[0];
+            DataRow detalle = dsValidacion.Tables[1].Rows[0];
 
-            if (primeraFila["HORA_PERMISO_INI"] == DBNull.Value || primeraFila["HORA_PERMISO_FIN"] == DBNull.Value)
+            if (detalle["HORA_PERMISO_INI"] != DBNull.Value &&
+                detalle["HORA_PERMISO_FIN"] != DBNull.Value)
             {
-                MostrarMensajePermiso("No se pudieron obtener las horas calculadas del permiso.");
+                TimeSpan horaIni = (TimeSpan)detalle["HORA_PERMISO_INI"];
+                TimeSpan horaFin = (TimeSpan)detalle["HORA_PERMISO_FIN"];
+
+                horaInicio = fechaInicio.Date.Add(horaIni);
+                horaTermino = fechaInicio.Date.Add(horaFin);
+            }
+
+            // Recuperar los días calculados nuevamente por SQL.
+            per.ld_dias = Convert.ToDecimal(dsValidacion.Tables[0].Rows[0]["DIAS_PERMISO"]);
+        }
+
+        // Para H, también necesitamos recuperar el cálculo de días.
+        if (esPorHoras)
+        {
+            per.li_idpermiso = string.IsNullOrEmpty(hdIdPermiso.Value) ? 0 : Convert.ToInt32(hdIdPermiso.Value);
+            per.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
+            per.li_idtipopermiso = Convert.ToInt32(ddlTipoPermiso.SelectedValue);
+            per.ld_fecha_ini = fechaInicio;
+            per.ld_fecha_fin = fechaFin;
+            per.lb_es_parcial = false;
+            per.ls_jornada = jornada;
+            per.li_hora_permiso_ini = TimeSpan.Parse(txtHoraInicio.Text);
+            per.li_hora_permiso_fin = TimeSpan.Parse(txtHoraTermino.Text);
+
+            DataSet dsValidacion = per.mfValidarHorarioPermiso();
+
+            if (per.lb_error || dsValidacion == null ||
+                dsValidacion.Tables.Count < 1 ||
+                dsValidacion.Tables[0].Rows.Count == 0 ||
+                !Convert.ToBoolean(dsValidacion.Tables[0].Rows[0]["VALIDO"]))
+            {
+                MostrarMensajePermiso("No fue posible confirmar nuevamente la validación del permiso por horas.");
                 return;
             }
 
-            TimeSpan horaIni = (TimeSpan)primeraFila["HORA_PERMISO_INI"];
-            TimeSpan horaFin = (TimeSpan)primeraFila["HORA_PERMISO_FIN"];
-
-            horaInicio = fechaInicio.Date.Add(horaIni);
-            horaTermino = fechaInicio.Date.Add(horaFin);
+            per.ld_dias = Convert.ToDecimal(dsValidacion.Tables[0].Rows[0]["DIAS_PERMISO"]);
         }
 
         // Preparar datos para guardar.
         per.li_idpermiso = string.IsNullOrEmpty(hdIdPermiso.Value) ? 0 : Convert.ToInt32(hdIdPermiso.Value);
-
         per.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
         per.li_idtipopermiso = Convert.ToInt32(ddlTipoPermiso.SelectedValue);
-
         per.ld_fecha_ini = fechaInicio;
         per.ld_fecha_fin = fechaFin;
         per.ld_hinicio = horaInicio;
         per.ld_htermino = horaTermino;
-        per.ld_dias = dias;
+        per.ls_jornada = jornada;
 
         DataSet ds = per.mfGuardarPermiso();
 
@@ -439,7 +663,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             return;
         }
 
-        // Recuperar el identificador del permiso.
+        // Recuperar identificador del permiso.
         int idPermiso = per.li_idpermiso;
 
         if (ds != null && ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0 && ds.Tables[0].Columns.Contains("IDPERMISO"))
@@ -453,7 +677,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             return;
         }
 
-        // Guardar documento solamente si el usuario adjuntó uno.
+        // Guardar documento si se adjuntó uno.
         if (fuDocumento.HasFile)
         {
             byte[] archivo = fuDocumento.FileBytes;
@@ -480,104 +704,7 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         LimpiarFormulario();
         CargarPermisos();
     }
-    protected void btnValidarHorario_Click(object sender, EventArgs e)
-    {
-        hdPermisoValidado.Value = "0";
-        btnGuardarPermiso.Enabled = false;
-        pnlResultadoValidacion.Visible = false;
 
-        dgDetalleValidacion.DataSource = null;
-        dgDetalleValidacion.DataBind();
-
-        if (string.IsNullOrEmpty(hdIdUsuario.Value))
-        {
-            MostrarMensajePermiso("Primero debe seleccionar un trabajador.");
-            return;
-        }
-
-        if (ddlTipoPermiso.SelectedValue == "0")
-        {
-            MostrarMensajePermiso("Debe seleccionar un tipo de permiso.");
-            return;
-        }
-
-        DateTime fechaInicio, fechaFin;
-
-        if (!DateTime.TryParseExact(txtFechaInicio.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out fechaInicio))
-        {
-            MostrarMensajePermiso("Debe ingresar una fecha de inicio válida.");
-            return;
-        }
-
-        if (!DateTime.TryParseExact(txtFechaFin.Text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out fechaFin))
-        {
-            MostrarMensajePermiso("Debe ingresar una fecha de término válida.");
-            return;
-        }
-
-        if (fechaFin < fechaInicio)
-        {
-            MostrarMensajePermiso("La fecha de término no puede ser anterior a la fecha de inicio.");
-            return;
-        }
-
-        string jornada = ddlJornadaPermiso.SelectedValue;
-        bool esParcial = jornada == "M" || jornada == "T";
-
-        per.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
-        per.li_idtipopermiso = Convert.ToInt32(ddlTipoPermiso.SelectedValue);
-        per.li_idpermiso = string.IsNullOrEmpty(hdIdPermiso.Value) ? 0 : Convert.ToInt32(hdIdPermiso.Value);
-        per.ld_fecha_ini = fechaInicio;
-        per.ld_fecha_fin = fechaFin;
-        per.lb_es_parcial = esParcial;
-        per.ls_jornada = esParcial ? jornada : null;
-
-        DataSet ds = per.mfValidarHorarioPermiso();
-
-        if (per.lb_error)
-        {
-            MostrarMensajePermiso(per.ls_mensaje);
-            return;
-        }
-
-        if (ds == null || ds.Tables.Count < 2 || ds.Tables[0].Rows.Count == 0)
-        {
-            MostrarMensajePermiso("No se obtuvo respuesta de la validación del permiso.");
-            return;
-        }
-
-        DataRow resumen = ds.Tables[0].Rows[0];
-
-        bool valido = Convert.ToBoolean(resumen["VALIDO"]);
-
-        lblMinutosPermiso.Text = resumen["MINUTOS_PERMISO"].ToString();
-        lblDiasPermiso.Text = Convert.ToDecimal(resumen["DIAS_PERMISO"]).ToString("N1");
-
-        lblResultadoValidacion.Text = resumen["MENSAJE"].ToString();
-        lblResultadoValidacion.ForeColor = valido ? System.Drawing.Color.Green : System.Drawing.Color.Red;
-
-        dgDetalleValidacion.DataSource = ds.Tables[1];
-        dgDetalleValidacion.DataBind();
-
-        if (ds.Tables[1].Rows.Count > 0)
-        {
-            DataRow detalle = ds.Tables[1].Rows[0];
-            txtHoraInicio.Text = ((TimeSpan)detalle["HORA_PERMISO_INI"]).ToString(@"hh\:mm");
-            txtHoraTermino.Text = ((TimeSpan)detalle["HORA_PERMISO_FIN"]).ToString(@"hh\:mm");
-        }
-        pnlResultadoValidacion.Visible = true;
-
-        hdPermisoValidado.Value = valido ? "1" : "0";
-        btnGuardarPermiso.Enabled = valido;
-
-        if (!valido)
-            MostrarMensajePermiso(resumen["MENSAJE"].ToString());
-        else
-        {
-            lblMensajePermiso.Text = "";
-            lblMensajePermiso.Visible = false;
-        }
-    }
     protected void btnAnularPermiso_Click(object sender, EventArgs e)
     {
         if (string.IsNullOrEmpty(hdIdPermiso.Value))

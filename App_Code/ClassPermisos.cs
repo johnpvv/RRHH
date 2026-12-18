@@ -34,6 +34,8 @@ public class ClassPermisos
     public int? li_idcentro { get; set; }
     public DateTime? ld_fecha_ini { get; set; }
     public DateTime? ld_fecha_fin { get; set; }
+    public TimeSpan? li_hora_permiso_ini { get; set; }
+    public TimeSpan? li_hora_permiso_fin { get; set; }
     public bool lb_es_parcial { get; set; }
     public string ls_jornada { get; set; }
 
@@ -138,6 +140,7 @@ public class ClassPermisos
             }
         );
     }
+
     public DataSet mfGuardarPermiso()
     {
         return mfEjecutarSP("dbo.PU_GUARDAR_PERMISO",
@@ -155,30 +158,29 @@ public class ClassPermisos
             },
             new SqlParameter("@FECHA_INI", SqlDbType.Date)
             {
-                Value = ld_fecha_ini.HasValue
-                    ? (object)ld_fecha_ini.Value.Date : DBNull.Value
+                Value = ld_fecha_ini.HasValue ? (object)ld_fecha_ini.Value.Date : DBNull.Value
             },
             new SqlParameter("@FECHA_FIN", SqlDbType.Date)
             {
-                Value = ld_fecha_fin.HasValue
-                    ? (object)ld_fecha_fin.Value.Date : DBNull.Value
+                Value = ld_fecha_fin.HasValue ? (object)ld_fecha_fin.Value.Date : DBNull.Value
             },
             new SqlParameter("@HINICIO", SqlDbType.DateTime)
             {
-                Value = ld_hinicio.HasValue
-                    ? (object)ld_hinicio.Value : DBNull.Value
+                Value = ld_hinicio.HasValue ? (object)ld_hinicio.Value : DBNull.Value
             },
             new SqlParameter("@HTERMINO", SqlDbType.DateTime)
             {
-                Value = ld_htermino.HasValue
-                    ? (object)ld_htermino.Value : DBNull.Value
+                Value = ld_htermino.HasValue ? (object)ld_htermino.Value : DBNull.Value
             },
             new SqlParameter("@DIAS", SqlDbType.Decimal)
             {
                 Precision = 18,
-                Scale = 1,
-                Value = ld_dias.HasValue
-                    ? (object)ld_dias.Value : DBNull.Value
+                Scale = 4,
+                Value = ld_dias.HasValue ? (object)ld_dias.Value : DBNull.Value
+            },
+            new SqlParameter("@JORNADA", SqlDbType.Char, 1)
+            {
+                Value = string.IsNullOrEmpty(ls_jornada) ? "C" : ls_jornada
             }
         );
     }
@@ -227,6 +229,7 @@ public class ClassPermisos
             }
         );
     }
+
     public DataSet mfValidarHorarioPermiso()
     {
         return mfEjecutarSP("dbo.PU_VALIDAR_HORARIO_PERMISO",
@@ -244,8 +247,7 @@ public class ClassPermisos
             },
             new SqlParameter("@FECHA_FIN", SqlDbType.Date)
             {
-                Value = ld_fecha_fin.HasValue ?
-            (object)ld_fecha_fin.Value.Date : DBNull.Value
+                Value = ld_fecha_fin.HasValue ? (object)ld_fecha_fin.Value.Date : DBNull.Value
             },
             new SqlParameter("@ES_PARCIAL", SqlDbType.Bit)
             {
@@ -253,14 +255,23 @@ public class ClassPermisos
             },
             new SqlParameter("@JORNADA", SqlDbType.Char, 1)
             {
-                Value = string.IsNullOrWhiteSpace(ls_jornada) ? (object)DBNull.Value : ls_jornada
+                Value = string.IsNullOrWhiteSpace(ls_jornada) ? "C" : ls_jornada
             },
             new SqlParameter("@IDPERMISO", SqlDbType.Int)
             {
                 Value = li_idpermiso > 0 ? (object)li_idpermiso : DBNull.Value
+            },
+            new SqlParameter("@HORA_PERMISO_INI", SqlDbType.Time)
+            {
+                Value = li_hora_permiso_ini.HasValue ? (object)li_hora_permiso_ini.Value : DBNull.Value
+            },
+            new SqlParameter("@HORA_PERMISO_FIN", SqlDbType.Time)
+            {
+                Value = li_hora_permiso_fin.HasValue ? (object)li_hora_permiso_fin.Value : DBNull.Value
             }
         );
     }
+
 
     public DataSet mfAnularPermisos()
     {
