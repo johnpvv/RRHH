@@ -57,6 +57,54 @@
 <body>
     <form id="form1" runat="server">
         <asp:ScriptManager ID="TS_1" runat="server" EnableScriptGlobalization="True"></asp:ScriptManager>
+        <script type="text/javascript">
+            function invalidarValidacionPermiso() {
+                var validado = document.getElementById('<%= hdPermisoValidado.ClientID %>');
+            var guardar = document.getElementById('<%= btnGuardarPermiso.ClientID %>');
+            var resultado = document.getElementById('<%= pnlResultadoValidacion.ClientID %>');
+                if (validado) validado.value = '0';
+                if (guardar) guardar.disabled = true;
+                if (resultado) resultado.style.display = 'none';
+            }
+
+            function configurarJornadasPermiso(invalidar) {
+                var ddlTipo = document.getElementById('<%= ddlTipoPermiso.ClientID %>');
+            var ddlJornada = document.getElementById('<%= ddlJornadaPermiso.ClientID %>');
+                if (!ddlTipo || !ddlJornada) return;
+                var opcionTipo = ddlTipo.options[ddlTipo.selectedIndex];
+                var tipoDuracion = opcionTipo ? opcionTipo.getAttribute("data-tipo-duracion") : null;
+
+                var jornadasPermitidas = [];
+
+                switch (tipoDuracion) {
+                    case "1":
+                        jornadasPermitidas = ["C"];
+                        break;
+                    case "2":
+                        jornadasPermitidas = ["C", "M", "T"];
+                        break;
+                    case "3":
+                        jornadasPermitidas = ["H"];
+                        break;
+                }
+
+                for (var i = 0; i < ddlJornada.options.length; i++) {
+
+                    var valor = ddlJornada.options[i].value;
+                    ddlJornada.options[i].disabled = jornadasPermitidas.indexOf(valor) === -1;
+                }
+
+                if (jornadasPermitidas.length > 0 &&
+                    jornadasPermitidas.indexOf(ddlJornada.value) === -1) {
+                    ddlJornada.value = jornadasPermitidas[0];
+                }
+
+                // Invalidar solamente cuando el usuario cambia el tipo.
+                if (invalidar === true) {
+                    invalidarValidacionPermiso();
+                }
+            }
+        </script>
         <ajaxToolkit:TabContainer runat="server" ID="TC_1" Height="100%" Width="100%" ScrollBars="Auto" ActiveTabIndex="0">
             <ajaxToolkit:TabPanel runat="server" ID="TabPanel1">
                 <HeaderTemplate>Gestión Permisos</HeaderTemplate>
@@ -272,6 +320,7 @@
                                     <label>&nbsp;</label>
                                     <asp:Label ID="lblMensajePermiso" runat="server" Visible="false" ForeColor="Red" Font-Bold="true" />
                                 </div>
+                            </div>
                         </asp:Panel>
                     </div>
                     <div class="bloque">
@@ -551,51 +600,4 @@
     </form>
 </body>
 </html>
-<script type="text/javascript">
-    function invalidarValidacionPermiso() {
-        var validado = document.getElementById('<%= hdPermisoValidado.ClientID %>');
-        var guardar = document.getElementById('<%= btnGuardarPermiso.ClientID %>');
-        var resultado = document.getElementById('<%= pnlResultadoValidacion.ClientID %>');
-        if (validado) validado.value = '0';
-        if (guardar) guardar.disabled = true;
-        if (resultado) resultado.style.display = 'none';
-    }
 
-    function configurarJornadasPermiso(invalidar) {
-        var ddlTipo = document.getElementById('<%= ddlTipoPermiso.ClientID %>');
-        var ddlJornada = document.getElementById('<%= ddlJornadaPermiso.ClientID %>');
-        if (!ddlTipo || !ddlJornada) return;
-        var opcionTipo = ddlTipo.options[ddlTipo.selectedIndex];
-        var tipoDuracion = opcionTipo ? opcionTipo.getAttribute("data-tipo-duracion") : null;
-
-        var jornadasPermitidas = [];
-
-        switch (tipoDuracion) {
-            case "1":
-                jornadasPermitidas = ["C"];
-                break;
-            case "2":
-                jornadasPermitidas = ["C", "M", "T"];
-                break;
-            case "3":
-                jornadasPermitidas = ["H"];
-                break;
-        }
-
-        for (var i = 0; i < ddlJornada.options.length; i++) {
-
-            var valor = ddlJornada.options[i].value;
-            ddlJornada.options[i].disabled = jornadasPermitidas.indexOf(valor) === -1;
-        }
-
-        if (jornadasPermitidas.length > 0 &&
-            jornadasPermitidas.indexOf(ddlJornada.value) === -1) {
-            ddlJornada.value = jornadasPermitidas[0];
-        }
-
-        // Invalidar solamente cuando el usuario cambia el tipo.
-        if (invalidar === true) {
-            invalidarValidacionPermiso();
-        }
-    }
-</script>

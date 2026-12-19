@@ -273,7 +273,8 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         DataRow dr = ds.Tables[0].Rows[0];
         hdIdUsuario.Value = dr["IDUSUARIO"].ToString();
         txtRutTrabajador.Text = dr["RUT"].ToString() + "-" + dr["DV"].ToString();
-        lblTrabajador.Text = (dr["NOMBRE"].ToString() + " " + dr["AP_PATERNO"].ToString() + " " + dr["AP_MATERNO"].ToString()).Trim();
+        txtRutTrabajador.Enabled = false;
+        lblTrabajador.Text = (dr["NOMBRE"].ToString() + " " + dr["AP_PATERNO"].ToString() + " " + dr["AP_MATERNO"].ToString()).Trim() + "&nbsp;<img src='../../imagenes/check.png' width='16px' height='16px' Title='Trabajador Cargado Correctamente.'/>";
         lblMensajePermiso.Text = "";
         lblMensajePermiso.Visible = false;
     }
@@ -346,18 +347,21 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
             txtHoraTermino.Text = "";
         }
 
-        // Modalidad inicial.
-        // Se debe revisar la limitación indicada más abajo.
-        decimal dias = fila["DIAS"] != DBNull.Value ? Convert.ToDecimal(fila["DIAS"]) : 1m;
+        // Recuperar modalidad original del permiso.
+        string jornada = fila["JORNADA"] != DBNull.Value ? fila["JORNADA"].ToString().Trim() : "";
 
-        if (!tieneHoras || dias >= 1m)
+        if (jornada == "C" || jornada == "M" || jornada == "T" || jornada == "H")
         {
-            ddlJornadaPermiso.SelectedValue = "C";
+            ddlJornadaPermiso.SelectedValue = jornada;
         }
         else
         {
-            // Inferencia provisoria: una duración inferior a una jornada, puede ser media jornada o un permiso por horas.
-            ddlJornadaPermiso.SelectedValue = "H";
+            // Compatibilidad con permisos históricos sin modalidad.
+            decimal dias = fila["DIAS"] != DBNull.Value ? Convert.ToDecimal(fila["DIAS"]) : 1m;
+            if (!tieneHoras || dias >= 1m)
+                ddlJornadaPermiso.SelectedValue = "C";
+            else
+                ddlJornadaPermiso.SelectedValue = "H";
         }
 
         // Recuperar documentos existentes.
@@ -384,8 +388,11 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
         hdPermisoValidado.Value = "0";
         btnGuardarPermiso.Enabled = false;
         pnlResultadoValidacion.Visible = false;
-
         btnAnularPermiso.Visible = true;
+
+        //actualizar configuracion del ddltipopermiso al editar
+        string script = "configurarJornadasPermiso(false);";
+        ScriptManager.RegisterStartupScript(this, this.GetType(), "ConfigurarJornadaEdicion", script, true);
     }
 
     protected void btnValidarHorario_Click(object sender, EventArgs e)
@@ -1267,6 +1274,10 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
                     per.ld_fecha_ini = Convert.ToDateTime(fila["FECHA_INI_VALIDADA"]).Date;
                     per.ld_fecha_fin = Convert.ToDateTime(fila["FECHA_FIN_VALIDADA"]).Date;
                     per.ld_dias = Convert.ToDecimal(fila["DIAS_VALIDOS"]);
+                    per.ls_jornada = Convert.ToString(fila["JORNADA_PERMISO"]);
+                    if (string.IsNullOrWhiteSpace(per.ls_jornada))
+                        per.ls_jornada = "C";
+
                     per.ld_hinicio = fila["HINICIO_VALIDADO"] == DBNull.Value
                         ? (DateTime?)null
                         : Convert.ToDateTime(fila["HINICIO_VALIDADO"]);

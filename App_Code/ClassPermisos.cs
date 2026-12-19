@@ -302,6 +302,13 @@ public class ClassPermisos
             bool esParcial = idTipoPermiso == 3 && fila["DIAS_VALIDOS"] != DBNull.Value && Convert.ToDecimal(fila["DIAS_VALIDOS"]) == 0.5m;
 
             string jornada = Convert.ToString(fila["JORNADA_PERMISO"]).Trim();
+            // Todos los permisos se consideran jornada completa, excepto los administrativos de medio día.
+            if (!esParcial)
+            {
+                jornada = "C";
+                fila["JORNADA_PERMISO"] = "C";
+            }
+
 
             fila["HINICIO_VALIDADO"] = DBNull.Value;
             fila["HTERMINO_VALIDADO"] = DBNull.Value;
@@ -426,6 +433,10 @@ public class ClassPermisos
                 Precision = 18,
                 Scale = 1,
                 Value = ld_dias.Value
+            },
+            new SqlParameter("@JORNADA", SqlDbType.Char, 1)
+            {
+                Value = ls_jornada
             }
         );
     }
