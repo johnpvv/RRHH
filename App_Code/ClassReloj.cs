@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data;
 using System.Data.SqlClient;
 using System.Linq;
 
@@ -1078,103 +1077,70 @@ public class ClassReloj
 
     public DataSet mfBuscarMarcasTrabajador()
     {
-        string lsSql;
-        DataSet ds;
+        // El mismo reloj y código que utiliza el cálculo de horas. Una equivalencia
+        // duplicada no debe multiplicar las filas ni invalidar una colación.
+        const string sql = @"
+        WITH MARCAS AS (
+            SELECT M.*, CAST(M.F_H_MARCA AS date) AS FECHA_DIA
+            FROM dbo.M_MARCACIONES M
+            WHERE M.F_H_MARCA >= @INICIO AND M.F_H_MARCA < DATEADD(MONTH, 1, @INICIO)
+              AND ISNULL(M.IDESTADO, 1) <> 3
+              AND ((@USUARIO IS NULL AND M.CODIGO_EMP_RELOJ = @CODIGO)
+                OR EXISTS (SELECT 1 FROM dbo.M_USR_RELOJ UR
+                           WHERE UR.IDUSUARIO = @USUARIO AND UR.IDRELOJ = M.IDRELOJ
+                             AND CONVERT(VARCHAR(50),UR.IDUSRELOJ) = M.CODIGO_EMP_RELOJ
+                             AND ISNULL(UR.IDESTADO,1) <> 3))
+        ), DIAS AS (
+            SELECT FECHA_DIA, COUNT(*) AS CANTIDAD,
+                   COUNT(CASE WHEN TIPO_MARCA=0 THEN 1 END) AS ENTRADAS,
+                   COUNT(CASE WHEN TIPO_MARCA=1 THEN 1 END) AS SALIDAS,
+                   MIN(CASE WHEN TIPO_MARCA=0 THEN F_H_MARCA END) AS ENTRADA,
+                   MIN(CASE WHEN TIPO_MARCA=1 THEN F_H_MARCA END) AS PRIMERA_SALIDA,
+                   MAX(CASE WHEN TIPO_MARCA=0 THEN F_H_MARCA END) AS ULTIMA_ENTRADA,
+                   MAX(CASE WHEN TIPO_MARCA=1 THEN F_H_MARCA END) AS SALIDA
+            FROM MARCAS GROUP BY FECHA_DIA
+        )
+        SELECT M.IDMARCACION,
+            CASE WHEN @USUARIO IS NOT NULL AND EXISTS (
+                SELECT 1 FROM dbo.M_MARCA_DOC D
+                WHERE D.IDMARCACION=M.IDMARCACION AND ISNULL(D.IDESTADO,1)<>3
+            ) THEN 'SI' ELSE 'NO' END AS TIENE_RESPALDO,
+            M.FECHA_DIA AS FECHA, CONVERT(VARCHAR(8),M.F_H_MARCA,108) AS HORA,
+            CASE DATEDIFF(DAY,'19000101',M.FECHA_DIA) % 7
+                WHEN 0 THEN 'Lunes' WHEN 1 THEN 'Martes' WHEN 2 THEN 'Miércoles'
+                WHEN 3 THEN 'Jueves' WHEN 4 THEN 'Viernes' WHEN 5 THEN 'Sábado'
+                WHEN 6 THEN 'Domingo' END AS DIA,
+            M.CODIGO_EMP_RELOJ, M.IDRELOJ, UOP.DESCRIPCION AS CENTRO, M.F_H_MARCA, M.TIPO_MARCA,
+            CASE M.TIPO_MARCA WHEN 0 THEN 'ENTRADA' WHEN 1 THEN 'SALIDA' ELSE 'OTRO' END AS TIPO_MARCA_DESC,
+            M.TIPO_CARGA, M.OBSERVACIONES,
+            CASE WHEN R.CANTIDAD=2 AND R.ENTRADAS=1 AND R.SALIDAS=1 AND R.ENTRADA<R.SALIDA THEN 'OK'
+                 WHEN R.CANTIDAD=4 AND R.ENTRADAS=2 AND R.SALIDAS=2
+                      AND R.ENTRADA<R.PRIMERA_SALIDA AND R.PRIMERA_SALIDA<R.ULTIMA_ENTRADA
+                      AND R.ULTIMA_ENTRADA<R.SALIDA THEN 'OK'
+                 WHEN R.ENTRADAS>1 AND M.TIPO_MARCA=0 THEN 'ENTRADA REPETIDA'
+                 WHEN R.SALIDAS>1 AND M.TIPO_MARCA=1 THEN 'SALIDA REPETIDA'
+                 WHEN R.ENTRADAS=1 AND R.SALIDAS=0 THEN 'SALIDA FALTANTE'
+                 WHEN R.ENTRADAS=0 AND R.SALIDAS=1 THEN 'ENTRADA FALTANTE'
+                 ELSE 'REVISAR' END AS ESTADO
+        FROM MARCAS M
+        JOIN DIAS R ON R.FECHA_DIA=M.FECHA_DIA
+        LEFT JOIN dbo.M_RELOJES RE ON RE.IDRELOJ=M.IDRELOJ
+        LEFT JOIN dbo.M_UNIDAD_OPERATIVA UOP ON UOP.CODUNIOP=RE.CODUNIOP
+        ORDER BY M.F_H_MARCA, M.IDMARCACION";
 
-        lsSql = "DECLARE @FECHA_INICIO DATE=DATEFROMPARTS(" + ls_anio + "," + ls_mes + ",1);" +
-                " DECLARE @FECHA_FIN DATE=DATEADD(MONTH,1,@FECHA_INICIO); ";
-
-        if (ls_iduser != "")
+        using (SqlConnection conexion = bd.fnGetConn())
+        using (SqlCommand comando = new SqlCommand(sql, conexion))
+        using (SqlDataAdapter adaptador = new SqlDataAdapter(comando))
         {
-            lsSql +=
-                "SELECT M.IDMARCACION, " +
-                "CAST( CASE WHEN EXISTS ( " +
-                "SELECT 1 " +
-                "FROM " + modConstantes.gsDbRH + "M_MARCA_DOC D " +
-                "WHERE D.IDMARCACION = M.IDMARCACION " +
-                "AND ISNULL(D.IDESTADO, 1) <> 3) " +
-                "THEN 'SI' ELSE 'NO' END AS VARCHAR) AS TIENE_RESPALDO, " +
-                "CAST(M.F_H_MARCA AS DATE) FECHA, CONVERT(VARCHAR(8),M.F_H_MARCA,108) HORA, " +
-                "CASE DATEPART(WEEKDAY, M.F_H_MARCA) " +
-                "WHEN 1 THEN 'Lunes' " +
-                "WHEN 2 THEN 'Martes' " +
-                "WHEN 3 THEN 'Miércoles' " +
-                "WHEN 4 THEN 'Jueves' " +
-                "WHEN 5 THEN 'Viernes' " +
-                "WHEN 6 THEN 'Sábado' " +
-                "WHEN 7 THEN 'Domingo' " +
-                "END AS DIA, " +
-                "M.CODIGO_EMP_RELOJ, M.IDRELOJ, UOP.DESCRIPCION CENTRO, M.F_H_MARCA, M.TIPO_MARCA, " +
-                "CASE WHEN M.TIPO_MARCA=0 THEN 'ENTRADA' " +
-                "WHEN M.TIPO_MARCA=1 THEN 'SALIDA' " +
-                "ELSE 'OTRO' END TIPO_MARCA_DESC, " +
-                "M.TIPO_CARGA, M.OBSERVACIONES, " +
-                "CASE WHEN R.ENTRADAS=1 AND R.SALIDAS = 1 THEN 'OK' " +
-                "WHEN R.ENTRADAS > 1 AND M.TIPO_MARCA = 0 THEN 'ENTRADA REPETIDA' " +
-                "WHEN R.SALIDAS > 1 AND M.TIPO_MARCA = 1 THEN 'SALIDA REPETIDA' " +
-                "WHEN R.ENTRADAS = 1 AND R.SALIDAS = 0 THEN 'SALIDA FALTANTE' " +
-                "WHEN R.ENTRADAS = 0 AND R.SALIDAS = 1 THEN 'ENTRADA FALTANTE' " +
-                "ELSE 'REVISAR' END ESTADO " +
-                "FROM " + modConstantes.gsDbRH + "M_MARCACIONES M " +
-                "INNER JOIN " + modConstantes.gsDbRH + "M_USR_RELOJ UR ON UR.IDUSRELOJ=M.CODIGO_EMP_RELOJ AND ISNULL(UR.IDESTADO,1) <> 3 " +
-                "LEFT JOIN " + modConstantes.gsDbRH + "M_RELOJES RE ON RE.IDRELOJ=M.IDRELOJ " +
-                "LEFT JOIN " + modConstantes.gsDbRH + "M_UNIDAD_OPERATIVA UOP ON UOP.CODUNIOP=RE.CODUNIOP " +
-                "INNER JOIN (SELECT CAST(M2.F_H_MARCA AS DATE) FECHA," +
-                "SUM(CASE WHEN M2.TIPO_MARCA=0 THEN 1 ELSE 0 END) ENTRADAS,SUM(CASE WHEN M2.TIPO_MARCA=1 THEN 1 ELSE 0 END)" +
-                "SALIDAS FROM " + modConstantes.gsDbRH + "M_MARCACIONES M2 " +
-                "INNER JOIN " + modConstantes.gsDbRH + "M_USR_RELOJ UR2 ON UR2.IDUSRELOJ=M2.CODIGO_EMP_RELOJ AND ISNULL(UR2.IDESTADO,1) <> 3 " +
-                "WHERE UR2.IDUSUARIO=" + ls_iduser + " AND ISNULL(M2.IDESTADO,1) <> 3 AND M2.F_H_MARCA >= @FECHA_INICIO AND M2.F_H_MARCA < @FECHA_FIN " +
-                "GROUP BY CAST(M2.F_H_MARCA AS DATE)) R ON R.FECHA=CAST(M.F_H_MARCA AS DATE) " +
-                "WHERE UR.IDUSUARIO=" + ls_iduser + " " +
-                "AND M.F_H_MARCA >= @FECHA_INICIO AND M.F_H_MARCA < @FECHA_FIN " +
-                "AND ISNULL(M.IDESTADO,1) <> 3 " +
-                "ORDER BY M.F_H_MARCA";
+            comando.Parameters.Add("@INICIO", SqlDbType.Date).Value =
+                new DateTime(Convert.ToInt32(ls_anio), Convert.ToInt32(ls_mes), 1);
+            comando.Parameters.Add("@USUARIO", SqlDbType.Int).Value =
+                string.IsNullOrEmpty(ls_iduser) ? (object)DBNull.Value : Convert.ToInt32(ls_iduser);
+            comando.Parameters.Add("@CODIGO", SqlDbType.VarChar, 50).Value = ls_iduserreloj ?? "";
+            DataSet datos = new DataSet();
+            adaptador.Fill(datos);
+            return datos;
         }
-        else
-        {
-            lsSql +=
-                "SELECT M.IDMARCACION," +
-                "CAST(0 AS BIT) TIENE_RESPALDO, " +
-                "CAST(M.F_H_MARCA AS DATE) FECHA,CONVERT(VARCHAR(8),M.F_H_MARCA,108) HORA, " +
-                "CASE DATEPART(WEEKDAY, M.F_H_MARCA) " +
-                "WHEN 1 THEN 'Lunes' " +
-                "WHEN 2 THEN 'Martes' " +
-                "WHEN 3 THEN 'Miércoles' " +
-                "WHEN 4 THEN 'Jueves' " +
-                "WHEN 5 THEN 'Viernes' " +
-                "WHEN 6 THEN 'Sábado' " +
-                "WHEN 7 THEN 'Domingo' " +
-                "END AS DIA, " +
-                "M.CODIGO_EMP_RELOJ,M.IDRELOJ,UOP.DESCRIPCION CENTRO,M.F_H_MARCA,M.TIPO_MARCA, " +
-                "CASE WHEN M.TIPO_MARCA=0 THEN 'ENTRADA' WHEN M.TIPO_MARCA=1 THEN 'SALIDA' ELSE 'OTRO' END TIPO_MARCA_DESC, " +
-                "M.TIPO_CARGA,M.OBSERVACIONES, " +
-                "CASE WHEN R.ENTRADAS=1 AND R.SALIDAS = 1 THEN 'OK' " +
-                "WHEN R.ENTRADAS > 1 AND M.TIPO_MARCA = 0 THEN 'ENTRADA REPETIDA' " +
-                "WHEN R.SALIDAS > 1 AND M.TIPO_MARCA = 1 THEN 'SALIDA REPETIDA' " +
-                "WHEN R.ENTRADAS = 1 AND R.SALIDAS = 0 THEN 'SALIDA FALTANTE' " +
-                "WHEN R.ENTRADAS = 0 AND R.SALIDAS = 1 THEN 'ENTRADA FALTANTE' " +
-                "ELSE 'REVISAR' END ESTADO " +
-                "FROM " + modConstantes.gsDbRH + "M_MARCACIONES M " +
-                "LEFT JOIN " + modConstantes.gsDbRH + "M_RELOJES RE ON RE.IDRELOJ=M.IDRELOJ " +
-                "LEFT JOIN " + modConstantes.gsDbRH + "M_UNIDAD_OPERATIVA UOP ON UOP.CODUNIOP=RE.CODUNIOP " +
-                "INNER JOIN (SELECT CAST(M2.F_H_MARCA AS DATE) FECHA, " +
-                "SUM(CASE WHEN M2.TIPO_MARCA=0 THEN 1 ELSE 0 END) ENTRADAS, " +
-                "SUM(CASE WHEN M2.TIPO_MARCA=1 THEN 1 ELSE 0 END) SALIDAS " +
-                "FROM " + modConstantes.gsDbRH + "M_MARCACIONES M2 " +
-                "WHERE M2.CODIGO_EMP_RELOJ='" + ls_iduserreloj.Replace("'", "''") + "' " +
-                "AND ISNULL(M2.IDESTADO,1) <> 3 " +
-                "AND M2.F_H_MARCA >= @FECHA_INICIO AND M2.F_H_MARCA < @FECHA_FIN " +
-                "GROUP BY CAST(M2.F_H_MARCA AS DATE)) R " +
-                "ON R.FECHA = CAST(M.F_H_MARCA AS DATE) " +
-                "WHERE M.CODIGO_EMP_RELOJ='" + ls_iduserreloj.Replace("'", "''") + "' " +
-                "AND ISNULL(M.IDESTADO,1) <> 3 " +
-                "AND M.F_H_MARCA >= @FECHA_INICIO AND M.F_H_MARCA < @FECHA_FIN " +
-                "ORDER BY M.F_H_MARCA";
-        }
-        con = bd.fnGetConn();
-        ds = bd.Fill(con, lsSql);
-        con.Close();
-        return ds;
     }
 
     public DataSet mfBuscarMarca()

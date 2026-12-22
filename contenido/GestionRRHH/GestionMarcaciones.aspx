@@ -6,8 +6,22 @@
 <head runat="server">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <title>Gestion Marcas</title>
-    <link href="~/css/EstiloRRHH.css" rel="stylesheet" />
+    <link href="~/css/EstiloRRHH.css?v=auditoria-1" rel="stylesheet" />
     <script type="text/javascript">
+        function filtrarAuditoriaHoras(selector) {
+            var panel = selector.closest('.auditoria-horas');
+            var filas = panel.querySelectorAll('tr[data-concepto]');
+            var filtro = selector.value;
+            var visibles = 0;
+            filas.forEach(function (fila) {
+                var mostrar = filtro === '' || fila.dataset.concepto === filtro
+                    || (filtro === 'exceso' && fila.classList.contains('con-exceso'))
+                    || (filtro === 'revision' && fila.classList.contains('permiso-pendiente'));
+                fila.hidden = !mostrar;
+                if (mostrar) visibles++;
+            });
+            panel.querySelector('#lblConteoAuditoria').textContent = visibles + ' de ' + filas.length + ' movimientos';
+        }
         function mostrarSpinner() {
             var spinner = document.getElementById('spinnerCarga');
             if (spinner) {
@@ -169,7 +183,7 @@
                     Text="Exportar Listado a PDF"
                     CssClass="BotonPortalAmarillo"
                     OnClick="btnExportarPDFLista_Click"
-                    OnClientClick="return iniciarExportacionPDF(this);"/>
+                    OnClientClick="return iniciarExportacionPDF(this);" />
             </div>
         </div>
         <br />
@@ -279,78 +293,226 @@
         </div>
         <asp:Panel ID="pnlCalculoHoras" runat="server" CssClass="modal-marca" Style="display: none;">
             <div class="modal-marca-contenido modal-calculo-horas">
-                <div class="modal-marca-titulo">
-                    Cálculo de Horas del Trabajador:
+                <div class="bloque">
+                    <div class="titulo-seccion">
+                        Cálculo de Horas del Trabajador:
                     <label>&nbsp;</label>
-                    <asp:Label ID="lblTituloCalculoHoras" runat="server" />
+                        <asp:Label ID="lblTituloCalculoHoras" runat="server" />
+                    </div>
+                    <div class="botones-form">
+                        <asp:Button ID="btnCalcularHoras" runat="server"
+                            Text="Calcular Horas"
+                            CssClass="BotonPortalAzul"
+                            OnClick="btnCalcularHoras_Click"
+                            OnClientClick="guardarScroll();mostrarSpinner();" />
+                        <asp:Button ID="btnExportarPDFHoras" runat="server"
+                            Text="Generar PDF Preliminar"
+                            CssClass="BotonPortalAmarillo"
+                            OnClick="btnExportarPDFHoras_Click"
+                            Visible="false" />
+                        <asp:Button ID="btnExportarCalcExcel" runat="server"
+                            Text="Generar Excel Preliminar"
+                            CssClass="BotonPortalVerde"
+                            OnClick="btnExportarCalcExcel_Click"
+                            Visible="false" />
+                        <asp:Button ID="btnVolverMarcas" runat="server"
+                            Text="Cerrar"
+                            CssClass="BotonPortalGris"
+                            OnClick="btnVolverMarcas_Click"
+                            OnClientClick="guardarScroll();" />
+                    </div>
                 </div>
-                <div class="botones-form">
-                    <asp:Button ID="btnCalcularHoras" runat="server"
-                        Text="Calcular Horas"
-                        CssClass="BotonPortalAzul"
-                        OnClick="btnCalcularHoras_Click"
-                        OnClientClick="guardarScroll();mostrarSpinner();" />
-                    <asp:Button ID="btnExportarPDFHoras" runat="server"
-                        Text="Generar PDF Preliminar"
-                        CssClass="BotonPortalAmarillo"
-                        OnClick="btnExportarPDFHoras_Click"
-                        Visible="false" />
-                    <asp:Button ID="btnExportarCalcExcel" runat="server"
-                        Text="Generar Excel Preliminar"
-                        CssClass="BotonPortalVerde"
-                        OnClick="btnExportarCalcExcel_Click"
-                        Visible="false" />
-                    <asp:Button ID="btnVolverMarcas" runat="server"
-                        Text="Cerrar"
-                        CssClass="BotonPortalGris"
-                        OnClick="btnVolverMarcas_Click"
-                        OnClientClick="guardarScroll();" />
-                </div>
-                <div class="bloque-titulo">
+            <div class="bloque">
+                <div class="subtitulo-seccion-violeta">
                     1.- Resumen del Período:
                 </div>
-                <div class="filtros-grid">
-                    <div class="campo">
-                        <label>Días trabajados:</label>
-                        <asp:Label ID="lblDiasTrabajados" runat="server"
-                            CssClass="form-control" Text="0" Width="100px" />
+                <div class="resumen-horas">
+                    <div>
+                        <span>Días trabajados</span>
+                        <asp:Label ID="lblDiasTrabajados" runat="server" Text="0" />
                     </div>
-                    <label>&nbsp;</label>
-                    <div class="campo">
-                        <label>Horas trabajadas:</label>
-                        <asp:Label ID="lblHorasTrabajadas" runat="server"
-                            CssClass="form-control" Text="0H 00M" Width="100px" />
+                    <div>
+                        <span>Horas trabajadas</span>
+                        <asp:Label ID="lblHorasTrabajadas" runat="server" Text="0H 00M" />
                     </div>
-                    <label>&nbsp;</label>
-                    <div class="campo">
-                        <label>Horas Atrasos:</label>
-                        <asp:Label ID="lblAtrasos" runat="server"
-                            CssClass="form-control" Text="0H 00M" Width="100px" ForeColor="Red" />
+                    <div>
+                        <span>Extras diurnas</span>
+                        <asp:Label ID="lblExtrasDiurnas" runat="server" Text="0H 00M" />
                     </div>
-                    <label>&nbsp;</label>
-                    <div class="campo">
-                        <label>Horas extras diurnas:</label>
-                        <asp:Label ID="lblExtrasDiurnas" runat="server"
-                            CssClass="form-control" Text="0H 00M" Width="100px" ForeColor="Blue" />
+                    <div>
+                        <span>Extras festivas</span>
+                        <asp:Label ID="lblExtrasFestivas" runat="server" Text="0H 00M" />
                     </div>
-                    <label>&nbsp;</label>
-                    <div class="campo">
-                        <label>Horas extras festivas:</label>
-                        <asp:Label ID="lblExtrasFestivas" runat="server"
-                            CssClass="form-control" Text="0H 00M" Width="100px" ForeColor="Green" />
+                    <div>
+                        <span>Días de inasistencia</span>
+                        <asp:Label ID="lblInasistencias" runat="server" Text="0,00" />
                     </div>
-                    <label>&nbsp;</label>
-                    <div class="campo">
-                        <label>Inasistencias:</label>
-                        <asp:Label ID="lblInasistencias" runat="server"
-                            CssClass="form-control" Text="0" Width="100px" ForeColor="Red" />
+                    <div>
+                        <span>Horas de inasistencia</span>
+                        <asp:Label ID="lblHorasInasistencia" runat="server" Text="0H 00M" />
+                    </div>
+                    <div>
+                        <span>Atraso de entrada</span>
+                        <asp:Label ID="lblAtrasos" runat="server" Text="0H 00M" />
+                    </div>
+                    <div>
+                        <span>Atraso de colación</span>
+                        <asp:Label ID="lblAtrasosColacion" runat="server" Text="0H 00M" />
+                    </div>
+                    <div>
+                        <span>Tiempo de salida anticipada</span>
+                        <asp:Label ID="lblSalidaAnticipada" runat="server" Text="0H 00M" />
+                    </div>
+                    <div id="indicadorExcesoPermiso" runat="server" visible="false">
+                        <span>Exceso de permiso</span>
+                        <asp:Label ID="lblExcesoPermiso" runat="server" Text="0H 00M" />
+                    </div>
+                    <div>
+                        <span>Atraso total</span>
+                        <asp:Label ID="lblAtrasosTotal" runat="server" Text="0H 00M" CssClass="total-atraso" />
+                    </div>
+                    <div>
+                        <span>Días con atraso de colación</span>
+                        <asp:Label ID="lblDiasAtrasoColacion" runat="server" Text="0" />
+                    </div>
+                    <div>
+                        <span>Días con salida anticipada</span>
+                        <asp:Label ID="lblDiasSalidaAnticipada" runat="server" Text="0" />
+                    </div>
+                    <div id="indicadorDiasExceso" runat="server" visible="false">
+                        <span>Días con exceso de permiso</span>
+                        <asp:Label ID="lblDiasExcesoPermiso" runat="server" Text="0" />
                     </div>
                 </div>
-                <br />
-                <div class="bloque-titulo">
+            </div>
+            <asp:Panel ID="pnlPermisosHoras" runat="server" Visible="false" CssClass="permisos-horas">
+                <h3>Permisos del período</h3>
+                <div class="indicadores-permiso">
+                    <div>Jornadas completas<asp:Label ID="lblDiasPermisoCompleto" runat="server" /></div>
+                    <div>Medios días<asp:Label ID="lblMediosDiasPermiso" runat="server" /></div>
+                    <div>Días justificados<asp:Label ID="lblDiasJustificados" runat="server" /></div>
+                    <div>Horas justificadas<asp:Label ID="lblHorasPermiso" runat="server" /></div>
+                    <div>Días de permiso por revisar<asp:Label ID="lblPermisosRevisar" runat="server" /></div>
+                </div>
+                <asp:Panel ID="pnlDetallePermisos" runat="server">
+                    <div class="tabla-permisos-horas" tabindex="0" role="region" aria-label="Permisos por fecha">
+                        <asp:GridView ID="dgPermisosHoras" runat="server" AutoGenerateColumns="False"
+                            CssClass="grid-reloj" GridLines="None" OnRowDataBound="dgPermisosHoras_RowDataBound">
+                            <Columns>
+                                <asp:BoundField DataField="FECHA" HeaderText="Fecha" DataFormatString="{0:dd/MM/yyyy}" />
+                                <asp:BoundField DataField="TIPO_PERMISO" HeaderText="Tipo de permiso" NullDisplayText="—" />
+                                <asp:BoundField DataField="CANT_PERMISOS" HeaderText="Cantidad" />
+                                <asp:BoundField DataField="JORNADA_PERMISO" HeaderText="Jornada" NullDisplayText="—" />
+                                <asp:BoundField DataField="TURNO_ORIGINAL" HeaderText="Turno original" />
+                                <asp:BoundField DataField="HORARIO_PERMISO" HeaderText="Horario del permiso" ItemStyle-CssClass="tramos-permiso" />
+                                <asp:BoundField DataField="HORARIO_EXIGIBLE" HeaderText="Horario exigible" ItemStyle-CssClass="horario-exigible" />
+                                <asp:BoundField DataField="HORAS_PERMISO_TEXTO" HeaderText="Horas justificadas" />
+                                <asp:BoundField DataField="HORAS_INASISTENCIA_TEXTO" HeaderText="Horas de inasistencia" />
+                                <asp:BoundField DataField="ESTADO_PERMISO" HeaderText="Estado" />
+                            </Columns>
+                        </asp:GridView>
+                    </div>
+                    <p>El horario exigible indica cuándo corresponde trabajar. En un permiso de medio día, solo se justifica el tiempo que no coincide con horas trabajadas. Si el permiso es de jornada completa y hay marcas, la justificación queda pendiente.</p>
+                </asp:Panel>
+                <asp:Panel ID="pnlCompensatorios" runat="server" Visible="false" CssClass="compensatorios-horas">
+                    <h3>Horas compensatorias</h3>
+                    <div class="indicadores-permiso">
+                        <div>Permisos<asp:Label ID="lblCantCompensatorios" runat="server" /></div>
+                        <div>Horas autorizadas<asp:Label ID="lblCompAutorizadas" runat="server" /></div>
+                        <div>Horas utilizadas<asp:Label ID="lblCompUtilizadas" runat="server" /></div>
+                        <div>Horas sin utilizar<asp:Label ID="lblCompSinUtilizar" runat="server" /></div>
+                        <div>Horas pendientes<asp:Label ID="lblCompPendientes" runat="server" /></div>
+                        <div>Días por revisar<asp:Label ID="lblCompRevisar" runat="server" /></div>
+                    </div>
+                    <div class="tabla-permisos-horas" tabindex="0" role="region" aria-label="Horas compensatorias por fecha">
+                        <asp:GridView ID="dgCompensatorios" runat="server" AutoGenerateColumns="False"
+                            CssClass="grid-reloj" GridLines="None" OnRowDataBound="dgPermisosHoras_RowDataBound">
+                            <Columns>
+                                <asp:BoundField DataField="COMP_FECHA" HeaderText="Fecha" />
+                                <asp:BoundField DataField="COMP_CANTIDAD" HeaderText="Permisos" />
+                                <asp:BoundField DataField="COMP_INICIO" HeaderText="Al inicio" />
+                                <asp:BoundField DataField="COMP_INTERMEDIOS" HeaderText="Intermedios" ItemStyle-CssClass="tramos-permiso" />
+                                <asp:BoundField DataField="COMP_TERMINO" HeaderText="Al término" />
+                                <asp:BoundField DataField="COMP_EXIGIBLE" HeaderText="Horario exigible" ItemStyle-CssClass="horario-exigible" />
+                                <asp:BoundField DataField="COMP_AUTORIZADAS" HeaderText="Autorizadas" />
+                                <asp:BoundField DataField="COMP_UTILIZADAS" HeaderText="Utilizadas" />
+                                <asp:BoundField DataField="COMP_NO_UTILIZADAS" HeaderText="Sin utilizar" />
+                                <asp:BoundField DataField="COMP_PENDIENTES" HeaderText="Pendientes" />
+                                <asp:BoundField DataField="COMP_DIAS_AUSENCIA" HeaderText="Días de inasistencia" />
+                                <asp:BoundField DataField="COMP_HORAS_AUSENCIA" HeaderText="Horas de inasistencia" />
+                                <asp:BoundField DataField="COMP_ESTADO" HeaderText="Estado" />
+                            </Columns>
+                        </asp:GridView>
+                    </div>
+                    <p>Las horas utilizadas ya se incluyen en las horas justificadas. La inasistencia se muestra con cuatro decimales para verificar la proporción del turno.</p>
+                </asp:Panel>
+                <asp:Label ID="lblSinPermisosHoras" runat="server" Text="Sin permisos en el período." />
+            </asp:Panel>
+            <asp:Panel ID="pnlAuditoriaHoras" runat="server" Visible="false" CssClass="permisos-horas auditoria-horas">
+                <h3>Auditoría de movimientos intermedios</h3>
+                <div class="indicadores-permiso">
+                    <asp:Repeater ID="rptResumenAuditoria" runat="server">
+                        <ItemTemplate>
+                            <div><%#: Eval("Titulo") %><span><%#: Eval("Valor") %></span></div>
+                        </ItemTemplate>
+                    </asp:Repeater>
+                </div>
+                <asp:Panel ID="pnlMovimientosHoras" runat="server">
+                    <div class="filtro-movimientos">
+                        <label for="filtroAuditoria">Mostrar</label>
+                        <select id="filtroAuditoria" onchange="filtrarAuditoriaHoras(this)">
+                            <option value="">Todos los movimientos</option>
+                            <option value="Compensatorio">Permisos compensatorios</option>
+                            <option value="Colación">Colaciones</option>
+                            <option value="Pausa">Otras pausas</option>
+                            <option value="exceso">Con exceso</option>
+                            <option value="revision">Por revisar</option>
+                        </select>
+                        <asp:Label ID="lblConteoAuditoria" ClientIDMode="Static" runat="server" aria-live="polite" />
+                    </div>
+                    <div class="tabla-permisos-horas" tabindex="0" role="region" aria-label="Movimientos por fecha y concepto">
+                        <asp:GridView ID="dgAuditoriaHoras" runat="server" AutoGenerateColumns="false"
+                            CssClass="grid-reloj" GridLines="None" OnRowDataBound="dgAuditoriaHoras_RowDataBound">
+                            <Columns>
+                                <asp:BoundField DataField="AUD_FECHA" HeaderText="Fecha" />
+                                <asp:BoundField DataField="AUD_CONCEPTO" HeaderText="Concepto" />
+                                <asp:BoundField DataField="AUD_TRAMO" HeaderText="Horario autorizado" />
+                                <asp:BoundField DataField="AUD_SALIDA" HeaderText="Salida" />
+                                <asp:BoundField DataField="AUD_REGRESO" HeaderText="Regreso" />
+                                <asp:BoundField DataField="AUD_DURACION" HeaderText="Duración" NullDisplayText="—" />
+                                <asp:BoundField DataField="AUD_AUTORIZADOS" HeaderText="Autorizados" NullDisplayText="—" />
+                                <asp:BoundField DataField="AUD_UTILIZADOS" HeaderText="Utilizados" NullDisplayText="—" />
+                                <asp:BoundField DataField="AUD_PENDIENTES" HeaderText="Pendientes" NullDisplayText="—" />
+                                <asp:BoundField DataField="AUD_ANTES" HeaderText="Antes" NullDisplayText="—" />
+                                <asp:BoundField DataField="AUD_DESPUES" HeaderText="Después" NullDisplayText="—" />
+                                <asp:BoundField DataField="AUD_EXCESO" HeaderText="Exceso" ItemStyle-CssClass="exceso-movimiento" />
+                                <asp:BoundField DataField="AUD_ESTADO" HeaderText="Estado" />
+                                <asp:BoundField DataField="AUD_IDS" HeaderText="ID de permisos" NullDisplayText="—" />
+                                <asp:BoundField DataField="AUD_CANTIDAD" HeaderText="Cantidad" NullDisplayText="—" />
+                            </Columns>
+                        </asp:GridView>
+                    </div>
+                    <p>Duraciones en minutos. <b>Antes</b> indica cuánto se adelantó la salida al permiso y <b>Después</b> cuánto se retrasó el regreso. El filtro solo cambia esta tabla. Los totales y las exportaciones incluyen el mes completo.</p>
+                </asp:Panel>
+                <asp:Label ID="lblSinMovimientos" runat="server" Text="Sin movimientos intermedios en el período." />
+            </asp:Panel>
+            <div class="bloque">
+                <div class="subtitulo-seccion-violeta">
                     2.- Detalle Diario del Cálculo:
                 </div>
                 <div class="campo">
+                    <p class="nota-colacion">
+                        La colación se identifica por la salida dentro de la ventana configurada, después de asociar las marcaciones a los permisos. Se cuentan los minutos completos que excedan los 60 permitidos. La salida anticipada y el exceso de permiso se cuentan desde el primer minuto completo.
+                    Los permisos de medio día están exentos del control de colación.
+                    </p>
+                </div>
+                <div class="campo">
+                    <p class="revision-horas">
+                        Días con colación o salida por revisar:
+                    <asp:Label ID="lblRevisarColacion" runat="server" Text="0" />
+                    </p>
+                </div>
+                <div class="detalle-horas" tabindex="0" role="region" aria-label="Detalle diario del cálculo de horas">
                     <asp:GridView ID="dgCalculoHoras"
                         runat="server"
                         AutoGenerateColumns="False"
@@ -365,23 +527,44 @@
                             <asp:BoundField DataField="DIA" HeaderText="Día" />
                             <asp:BoundField DataField="HORA_ENTRADA_TURNO" HeaderText="Entrada Turno" DataFormatString="{0:HH:mm:ss}" ItemStyle-Font-Italic="true" />
                             <asp:BoundField DataField="HORA_SALIDA_TURNO" HeaderText="Salida Turno" DataFormatString="{0:HH:mm:ss}" ItemStyle-Font-Italic="true" />
+                            <asp:BoundField DataField="HORARIO_EXIGIBLE" HeaderText="Horario exigible" ItemStyle-CssClass="horario-exigible" />
                             <asp:BoundField DataField="ENTRADA_REAL" HeaderText="Entrada Real" DataFormatString="{0:HH:mm:ss}" />
+                            <asp:BoundField DataField="SALIDA_COLACION" HeaderText="Salida colación" DataFormatString="{0:HH:mm:ss}" NullDisplayText="—" />
+                            <asp:BoundField DataField="REGRESO_COLACION" HeaderText="Regreso colación" DataFormatString="{0:HH:mm:ss}" NullDisplayText="—" />
                             <asp:BoundField DataField="SALIDA_REAL" HeaderText="Salida Real" DataFormatString="{0:HH:mm:ss}" />
                             <asp:BoundField DataField="TIENE_TURNO" HeaderText="Tiene Turno" />
                             <asp:BoundField DataField="HORAS_TRABAJADAS_TEXTO" HeaderText="Horas Trabajadas" ItemStyle-Font-Bold="true" />
-                            <asp:BoundField DataField="HORAS_ATRASO_TEXTO" HeaderText="Atrasos" ItemStyle-ForeColor="Red" />
+                            <asp:BoundField DataField="HORAS_COLACION_TEXTO" HeaderText="Duración colación" NullDisplayText="—" />
+                            <asp:BoundField DataField="ESTADO_COLACION" HeaderText="Estado colación" />
+                            <asp:BoundField DataField="HORAS_ATRASO_TEXTO" HeaderText="Atraso entrada" />
+                            <asp:BoundField DataField="HORAS_ATRASO_COLACION_TEXTO" HeaderText="Atraso colación" />
+                            <asp:BoundField DataField="ESTADO_SALIDA" HeaderText="Estado salida" />
+                            <asp:BoundField DataField="HORAS_SALIDA_ANTICIPADA_TEXTO" HeaderText="Salida anticipada" />
+                            <asp:BoundField DataField="CANT_PERMISOS_INTERMEDIOS" HeaderText="Permisos intermedios" />
+                            <asp:BoundField DataField="ESTADO_PERMISO_INTERMEDIO" HeaderText="Estado permiso intermedio" />
+                            <asp:BoundField DataField="ESTADO_SECUENCIA_MARCAS" HeaderText="Secuencia de marcas" />
+                            <asp:BoundField DataField="HORAS_EXCESO_PERMISO_TEXTO" HeaderText="Exceso de permiso" />
+                            <asp:BoundField DataField="HORAS_ATRASO_TOTAL_TEXTO" HeaderText="Atraso total" ItemStyle-CssClass="total-atraso" />
                             <asp:BoundField DataField="HORAS_EXTRAS_DIURNAS_TEXTO" HeaderText="Extras Diurnas" ItemStyle-ForeColor="Blue" />
                             <asp:BoundField DataField="HORAS_EXTRAS_FESTIVAS_TEXTO" HeaderText="Extras Festivas" ItemStyle-ForeColor="Green" />
-                            <asp:BoundField DataField="INASISTENCIA" HeaderText="Inasistencia" />
+                            <asp:TemplateField HeaderText="Días de inasistencia">
+                                <ItemTemplate>
+                                    <span title='<%# ReporteHoras.DiasExactos(Eval("INASISTENCIA")) + " días" %>'><%# ReporteHoras.Dias(Eval("INASISTENCIA")) %></span>
+                                </ItemTemplate>
+                            </asp:TemplateField>
+                            <asp:BoundField DataField="HORAS_INASISTENCIA_TEXTO" HeaderText="Horas de inasistencia" />
                         </Columns>
                         <PagerStyle CssClass="GridPager" HorizontalAlign="Center" />
                     </asp:GridView>
                 </div>
-                <br />
-                <div class="bloque-titulo">
+            </div>
+            <br />
+            <div class="bloque">
+                <div class="subtitulo-seccion-violeta">
                     3.- Resultado: 
                     <asp:Label ID="lblEstadoCalculo" runat="server" CssClass="textoNormLeft" />
                 </div>
+            </div>
             </div>
         </asp:Panel>
         <asp:Panel ID="pnlEditarMarca" runat="server" CssClass="modal-marca" Style="display: none;">
@@ -474,4 +657,3 @@
         return true;
     }
 </script>
-

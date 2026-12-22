@@ -282,8 +282,11 @@ public partial class contenido_Reportes_RepMarcaTrabajadores : System.Web.UI.Pag
                 pdf.TablasAdicionales.Add(ds.Tables[0]);
                 pdf.TitulosTablasAdicionales.Add(i +".1) Detalle diario: " + nombre + " - RUT: " + rut);
 
-                pdf.TablasAdicionales.Add(ds.Tables[1]);
-                pdf.TitulosTablasAdicionales.Add(i +".2) Resumen del Período: " + nombre + " - RUT: " + rut);
+                ReporteHoras.AgregarResumenPdf(pdf, ds,
+                    i + ".2) Resumen del período · " + nombre + " - RUT " + rut,
+                    i + ".3) Permisos del período · " + nombre + " - RUT " + rut,
+                    i + ".4) Horas compensatorias · " + nombre + " - RUT " + rut,
+                    i + ".5) Auditoría de movimientos intermedios · " + nombre + " - RUT " + rut);
 
                 hayDatos = true;
                 i++;
@@ -319,32 +322,7 @@ public partial class contenido_Reportes_RepMarcaTrabajadores : System.Web.UI.Pag
         pdf.MostrarTablaPrincipal = false;//para ocultar tabla de detalle principal, y dejar listado por trabajador
         pdf.MargenInferior = 35f;
 
-        // Columnas a excluir
-        pdf.ColumnasExcluir.Add("IDUSUARIO");
-        pdf.ColumnasExcluir.Add("RUT");
-        pdf.ColumnasExcluir.Add("EXIGE_JORNADA");
-        pdf.ColumnasExcluir.Add("MINUTOS_TRABAJADOS");
-        pdf.ColumnasExcluir.Add("MINUTOS_ATRASO");
-        pdf.ColumnasExcluir.Add("MINUTOS_EXTRAS_DIURNAS");
-        pdf.ColumnasExcluir.Add("MINUTOS_EXTRAS_FESTIVAS");
-        pdf.ColumnasExcluir.Add("IDTURNOS");
-
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_TRABAJADOS");
-        pdf.ColumnasExcluir.Add("TOTAL_HORAS_TRABAJADAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_ATRASO");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS_DIURNAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS_FESTIVAS");
-
-        // Formato fecha y hora
-        pdf.ColumnasSoloHora.Add("HORA_ENTRADA_TURNO");
-        pdf.ColumnasSoloHora.Add("HORA_SALIDA_TURNO");
-        pdf.ColumnasSoloHora.Add("ENTRADA_REAL");
-        pdf.ColumnasSoloHora.Add("SALIDA_REAL");
-
-        // Ancho columnas
-        pdf.AnchosColumnas.Add("DIA", 15f);
-        pdf.AnchosColumnas.Add("FECHA", 18f);
+        ReporteHoras.ConfigurarPdf(pdf);
 
         // Generar PDF
         pdf.ExportarDataTable(Response, pdf.TablasAdicionales[0], "Listado_Calculo_Horas_" + ddlMes.SelectedValue + "_" + ddlAnio.SelectedValue);

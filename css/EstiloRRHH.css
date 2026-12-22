@@ -572,6 +572,15 @@
     font-weight: bold;
     border-radius: 6px 6px 0 0;
 }
+.subtitulo-seccion-violeta {
+    background: #930c90;
+    font-family: Arial, Helvetica, sans-serif;
+    color: white;
+    padding: 10px 5px;
+    font-size: 16px;
+    font-weight: bold;
+    border-radius: 6px 6px 0 0;
+}
 
 .fila-superior,
 .fila-grids,
@@ -1002,7 +1011,7 @@
     font-family: Arial, Helvetica, sans-serif;
     border-bottom: 1px solid #ddd;
     padding-bottom: 10px;
-    margin-bottom: 15px
+    margin-bottom: 15px;
 }
 
 .modal-calculo-horas {
@@ -1011,7 +1020,256 @@
     max-height: 90vh;
     overflow-y: auto;
     box-sizing: border-box;
+    font-family: Arial, Helvetica, sans-serif;
 }
+
+    .modal-calculo-horas .resumen-horas {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 2fr));
+        gap: 12px;
+        padding: 12px 3px;
+        font-family: Arial, Helvetica, sans-serif;
+        font-size:12px;
+    }
+
+.resumen-horas > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+}
+
+.resumen-horas span:last-child {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.modal-calculo-horas .permisos-horas {
+    margin: 8px 0 16px;
+    padding: 14px 16px;
+    background: #f4f8fc;
+    border: 1px solid #cbd9e7;
+    border-left: 4px solid #316693;
+    border-radius: 6px;
+    color: #243f57;
+    font-size: 13px;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.permisos-horas h3 {
+    margin: 0 0 12px;
+    font-size: 16px;
+}
+
+.permisos-horas .indicadores-permiso {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.indicadores-permiso span {
+    display: block;
+    margin-top: 4px;
+    font-size: 17px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.tabla-permisos-horas {
+    overflow: auto;
+    max-height: 210px;
+    background: white;
+}
+
+    .tabla-permisos-horas th,
+    .tabla-permisos-horas td {
+        padding: 7px 9px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .tabla-permisos-horas td {
+        white-space: nowrap;
+    }
+
+.modal-calculo-horas .grid-reloj .horario-exigible {
+    background: #e5f2fb;
+    color: #173f60;
+    font-weight: 700;
+}
+
+.modal-calculo-horas .revision-horas {
+    margin: 6px 0 12px;
+    font-size: 13px;
+    padding: 5px 5px;
+}
+
+.revision-horas span {
+    margin-left: 4px;
+    font-weight: 700;
+}
+
+.modal-calculo-horas .detalle-horas th:first-child,
+.modal-calculo-horas .detalle-horas td:first-child {
+    position: sticky;
+    left: 0;
+}
+
+.modal-calculo-horas .detalle-horas th:first-child {
+    z-index: 2;
+}
+
+.modal-calculo-horas .detalle-horas td:first-child {
+    background: #f4f8fc;
+}
+
+.modal-calculo-horas .detalle-horas .calendario-feriado td:first-child {
+    background: #fce8e8;
+}
+
+.modal-calculo-horas .auditoria-horas {
+    background: #f2f8f7;
+    border-color: #c2dcd6;
+    border-left-color: #24786d;
+}
+
+.auditoria-horas .indicadores-permiso {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.auditoria-horas .tabla-permisos-horas {
+    max-height: 320px;
+}
+
+    .auditoria-horas .tabla-permisos-horas td:nth-child(2) {
+        min-width: 108px;
+    }
+
+.auditoria-horas .filtro-movimientos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+}
+
+.filtro-movimientos select {
+    border: 1px solid #91b4b1;
+    border-radius: 4px;
+    color: #164743;
+    background: #fff;
+    padding: 5px 8px;
+    max-width: 100%;
+    font: inherit;
+}
+
+.auditoria-horas .grid-reloj tr.con-exceso td.exceso-movimiento {
+    background: #fce6e3;
+    color: #90251c;
+    font-weight: bold;
+}
+
+.auditoria-horas .grid-reloj tr[hidden] {
+    display: none;
+}
+
+.auditoria-horas .grid-reloj th:first-child,
+.auditoria-horas .grid-reloj td:first-child {
+    position: sticky;
+    left: 0;
+}
+
+.auditoria-horas .grid-reloj th:first-child {
+    z-index: 2;
+}
+
+.auditoria-horas .grid-reloj td:first-child {
+    background-color: white;
+}
+
+@media (max-width: 750px) {
+    .auditoria-horas .indicadores-permiso {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.compensatorios-horas {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #cbd9e7;
+}
+
+    .compensatorios-horas .indicadores-permiso {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
+    }
+
+    .compensatorios-horas .tabla-permisos-horas td:nth-child(2) {
+        min-width: 0;
+        text-align: center;
+    }
+
+.tabla-permisos-horas td.tramos-permiso {
+    white-space: normal;
+    min-width: 95px;
+}
+
+.tabla-permisos-horas td:nth-child(2) {
+    min-width: 145px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.indicadores-permiso .permiso-pendiente {
+    color: #8a4900;
+}
+
+.tabla-permisos-horas .grid-reloj tr.permiso-pendiente td {
+    color: #704600;
+    background: #fff3cd;
+}
+
+.tabla-permisos-horas .permiso-pendiente td:last-child {
+    font-weight: bold;
+}
+
+.permisos-horas p {
+    margin: 10px 0 0;
+    line-height: 1.45;
+}
+
+.modal-calculo-horas .total-atraso {
+    font-weight: bold;
+    color: #a51c28;
+}
+
+.modal-calculo-horas .nota-colacion {
+    font-size: 13px;
+    line-height: 1.45;
+    padding: 5px 5px;
+}
+
+.modal-calculo-horas .detalle-horas {
+    max-height: 48vh;
+    overflow: auto;
+}
+
+.detalle-horas .grid-reloj td {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.detalle-horas .grid-reloj .revisar-colacion {
+    background: #fff3cd;
+    color: #704600;
+    font-weight: bold;
+}
+
+@media (max-width: 850px) {
+    .modal-calculo-horas .resumen-horas {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 
 .fila-marca-seleccionada {
     background: #fff3cd !important;

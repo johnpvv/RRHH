@@ -22,6 +22,7 @@ public class ClassPDF
     public bool MostrarFecha { get; set; }
     public bool MostrarNumeracion { get; set; }
     public float TamanoFuente { get; set; }
+    public float RellenoCelda { get; set; }
     public float TamanoTitulo { get; set; }
     public float MargenIzquierdo { get; set; }
     public float MargenDerecho { get; set; }
@@ -52,6 +53,7 @@ public class ClassPDF
         MostrarFecha = true;
         MostrarNumeracion = true;
         TamanoFuente = 8f;
+        RellenoCelda = 4f;
         TamanoTitulo = 16f;
         MargenIzquierdo = 20f;
         MargenDerecho = 20f;
@@ -298,7 +300,7 @@ public class ClassPDF
             celda.BackgroundColor = new BaseColor(48, 71, 94);
             celda.HorizontalAlignment = Element.ALIGN_CENTER;
             celda.VerticalAlignment = Element.ALIGN_MIDDLE;
-            celda.Padding = 4f;
+            celda.Padding = RellenoCelda;
             tabla.AddCell(celda);
         }
 
@@ -343,7 +345,7 @@ public class ClassPDF
 
                 PdfPCell celda = new PdfPCell(new Phrase(texto, fuenteCelda));
 
-                celda.Padding = 4f;
+                celda.Padding = RellenoCelda;
                 celda.VerticalAlignment = Element.ALIGN_MIDDLE;
 
                 if (alternarFilas && i % 2 == 1)

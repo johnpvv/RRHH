@@ -602,6 +602,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
     }
     private void mfCargarCalculoHoras()
     {
+        limpiaPanelCalc();
         try
         {
             string iduser = dgTrabajadores.SelectedDataKey.Values["ID_SELECCION"].ToString();
@@ -619,7 +620,14 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
 
             if (ds.Tables.Count >= 2)
             {
-                // Detalle diario
+                // Durante el despliegue, mantener la grilla operativa con la versión previa de SQL.
+                ReporteHoras.PrepararDetalle(ds.Tables[0]);
+                bool incluyeSalida = ds.Tables[0].Columns.Contains("ESTADO_SALIDA");
+                foreach (DataControlField columna in dgCalculoHoras.Columns)
+                {
+                    BoundField campo = columna as BoundField;
+                    if (campo != null) campo.Visible = ds.Tables[0].Columns.Contains(campo.DataField);
+                }
                 dgCalculoHoras.DataSource = ds.Tables[0];
                 dgCalculoHoras.DataBind();
 
@@ -630,16 +638,30 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
 
                     lblHorasTrabajadas.Text = fila["TOTAL_HORAS_TRABAJADAS_TEXTO"].ToString();
                     lblAtrasos.Text = fila["TOTAL_HORAS_ATRASO_TEXTO"].ToString();
+                    lblAtrasosColacion.Text = fila["TOTAL_HORAS_ATRASO_COLACION_TEXTO"].ToString();
+                    lblSalidaAnticipada.Text = incluyeSalida ? fila["TOTAL_HORAS_SALIDA_ANTICIPADA_TEXTO"].ToString() : "—";
+                    lblDiasSalidaAnticipada.Text = incluyeSalida ? fila["TOTAL_DIAS_SALIDA_ANTICIPADA"].ToString() : "—";
+                    lblAtrasosTotal.Text = fila["TOTAL_HORAS_ATRASO_CONSOLIDADO_TEXTO"].ToString();
+                    lblDiasAtrasoColacion.Text = fila["TOTAL_DIAS_ATRASO_COLACION"].ToString();
+                    string revisar = "ESTADO_COLACION = 'Revisar'";
+                    if (incluyeSalida) revisar += " OR ESTADO_SALIDA = 'Revisar'";
+                    lblRevisarColacion.Text = ds.Tables[0].Select(revisar).Length.ToString();
                     lblExtrasDiurnas.Text = fila["TOTAL_HORAS_EXTRAS_DIURNAS_TEXTO"].ToString();
                     lblExtrasFestivas.Text = fila["TOTAL_HORAS_EXTRAS_FESTIVAS_TEXTO"].ToString();
-                    lblInasistencias.Text = fila["TOTAL_INASISTENCIAS"].ToString();
+                    lblInasistencias.Text = ReporteHoras.Dias(fila["TOTAL_INASISTENCIAS"]);
+                    lblInasistencias.ToolTip = ReporteHoras.DiasExactos(fila["TOTAL_INASISTENCIAS"]) + " días";
+                    lblHorasInasistencia.Text = fila.Table.Columns.Contains("TOTAL_HORAS_INASISTENCIA_TEXTO")
+                        ? fila["TOTAL_HORAS_INASISTENCIA_TEXTO"].ToString() : "—";
                     lblDiasTrabajados.Text = fila["TOTAL_DIAS_TRABAJADOS"].ToString();
                 }
+                CargarPermisosHoras(ds);
+                CargarAuditoriaHoras(ds);
                 pnlCalculoHoras.Visible = true;
                 btnExportarCalcExcel.Visible = true;
                 btnExportarPDFHoras.Visible = true;
                 lblTituloCalculoHoras.Text = lblTituloMarcas.Text;
-                lblEstadoCalculo.Text = "Cálculo generado correctamente.";
+                lblEstadoCalculo.Text = incluyeSalida ? "Cálculo generado correctamente."
+                    : "El procedimiento instalado todavía no incluye las salidas anticipadas.";
             }
             else
             {
@@ -651,9 +673,104 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
             lblEstadoCalculo.Text = "Error al calcular las horas: " + ex.Message;
         }
     }
+    private void CargarAuditoriaHoras(DataSet calculo)
+    {
+        if (!ReporteHoras.IncluyeAuditoria(calculo)) return;
+
+        DataRow mes = calculo.Tables[1].Rows[0];
+        indicadorExcesoPermiso.Visible = indicadorDiasExceso.Visible = true;
+        lblExcesoPermiso.Text = mes["TOTAL_HORAS_EXCESO_PERMISO_TEXTO"].ToString();
+        lblDiasExcesoPermiso.Text = mes["TOTAL_DIAS_EXCESO_PERMISO"].ToString();
+
+        DataTable resumen = ReporteHoras.ResumenAuditoria(calculo);
+        rptResumenAuditoria.DataSource = resumen.Columns.Cast<DataColumn>()
+            .Select(c => new { Titulo = c.Caption, Valor = resumen.Rows[0][c] });
+        rptResumenAuditoria.DataBind();
+
+        DataTable movimientos = ReporteHoras.Auditoria(calculo);
+        int cantidad = movimientos.Rows.Count;
+        pnlMovimientosHoras.Visible = cantidad > 0;
+        lblSinMovimientos.Visible = cantidad == 0;
+        lblConteoAuditoria.Text = cantidad + " de " + cantidad + " movimientos";
+        dgAuditoriaHoras.DataSource = movimientos;
+        dgAuditoriaHoras.DataBind();
+        pnlAuditoriaHoras.Visible = true;
+    }
+
+    protected void dgAuditoriaHoras_RowDataBound(object sender, GridViewRowEventArgs e)
+    {
+        if (e.Row.RowType != DataControlRowType.DataRow) return;
+        DataRowView movimiento = (DataRowView)e.Row.DataItem;
+        e.Row.Attributes["data-concepto"] = movimiento["AUD_CONCEPTO"].ToString();
+        if (movimiento["AUD_ESTADO"].ToString().StartsWith("Revisar", StringComparison.OrdinalIgnoreCase))
+            e.Row.CssClass = "permiso-pendiente";
+        if (Convert.ToInt32(movimiento["AUD_EXCESO"]) > 0)
+            e.Row.CssClass = (e.Row.CssClass + " con-exceso").Trim();
+    }
+
+    private void CargarPermisosHoras(DataSet calculo)
+    {
+        if (!ReporteHoras.IncluyePermisos(calculo)) return;
+
+        DataRow resumen = calculo.Tables[1].Rows[0];
+        lblDiasPermisoCompleto.Text = resumen["TOTAL_DIAS_PERMISO_COMPLETO"].ToString();
+        lblMediosDiasPermiso.Text = resumen.Table.Columns.Contains("TOTAL_DIAS_PERMISO_MEDIO")
+            ? resumen["TOTAL_DIAS_PERMISO_MEDIO"].ToString() : "—";
+        lblDiasJustificados.Text = ReporteHoras.Dias(resumen["TOTAL_DIAS_JUSTIFICADOS"]);
+        lblHorasPermiso.Text = resumen["TOTAL_HORAS_PERMISO_TEXTO"].ToString();
+        lblPermisosRevisar.Text = resumen["TOTAL_DIAS_PERMISO_REVISAR"].ToString();
+        lblPermisosRevisar.CssClass = Convert.ToInt32(resumen["TOTAL_DIAS_PERMISO_REVISAR"]) > 0
+            ? "permiso-pendiente" : "";
+
+        DataTable permisos = ReporteHoras.PermisosPorFecha(calculo.Tables[0]);
+        pnlDetallePermisos.Visible = permisos.Rows.Count > 0;
+        lblSinPermisosHoras.Visible = permisos.Rows.Count == 0;
+        dgPermisosHoras.DataSource = permisos;
+        dgPermisosHoras.DataBind();
+        CargarCompensatorios(calculo);
+        pnlPermisosHoras.Visible = true;
+    }
+
+    private void CargarCompensatorios(DataSet calculo)
+    {
+        DataTable compensatorios = ReporteHoras.CompensatoriosPorFecha(calculo);
+        pnlCompensatorios.Visible = compensatorios.Rows.Count > 0;
+        if (compensatorios.Rows.Count == 0) return;
+
+        DataRow resumen = calculo.Tables[1].Rows[0];
+        lblCantCompensatorios.Text = resumen["TOTAL_PERMISOS_COMPENSATORIOS"].ToString();
+        lblCompAutorizadas.Text = ReporteHoras.HorasCompensatorias(resumen, "AUTORIZADOS", true);
+        lblCompUtilizadas.Text = ReporteHoras.HorasCompensatorias(resumen, "UTILIZADOS", true);
+        lblCompSinUtilizar.Text = ReporteHoras.HorasCompensatorias(resumen, "NO_UTILIZADOS", true);
+        lblCompPendientes.Text = ReporteHoras.HorasCompensatorias(resumen, "PENDIENTES", true);
+        lblCompRevisar.Text = resumen["TOTAL_DIAS_COMPENSATORIOS_REVISAR"].ToString();
+        lblCompRevisar.CssClass = Convert.ToInt32(resumen["TOTAL_DIAS_COMPENSATORIOS_REVISAR"]) > 0
+            ? "permiso-pendiente" : "";
+        dgCompensatorios.DataSource = compensatorios;
+        dgCompensatorios.DataBind();
+    }
+
+    protected void dgPermisosHoras_RowDataBound(object sender, GridViewRowEventArgs e)
+    {
+        if (e.Row.RowType != DataControlRowType.DataRow) return;
+        string campoEstado = sender == dgCompensatorios ? "COMP_ESTADO" : "ESTADO_PERMISO";
+        string estado = Convert.ToString(DataBinder.Eval(e.Row.DataItem, campoEstado));
+        if (estado.StartsWith("Revisar", StringComparison.OrdinalIgnoreCase))
+            e.Row.CssClass = "permiso-pendiente";
+    }
+
     protected void dgCalculoHoras_RowDataBound(object sender, GridViewRowEventArgs e)
     {
         if (e.Row.RowType != DataControlRowType.DataRow) return;
+
+        for (int i = 0; i < dgCalculoHoras.Columns.Count; i++)
+        {
+            BoundField campo = dgCalculoHoras.Columns[i] as BoundField;
+            if (campo != null && campo.Visible && campo.DataField.StartsWith("ESTADO_")
+                && Convert.ToString(DataBinder.Eval(e.Row.DataItem, campo.DataField))
+                    .StartsWith("Revisar", StringComparison.OrdinalIgnoreCase))
+                e.Row.Cells[i].CssClass = "revisar-colacion";
+        }
 
         DateTime fechaVal;
         if (!DateTime.TryParse(DataBinder.Eval(e.Row.DataItem, "FECHA").ToString(), out fechaVal))
@@ -667,11 +784,39 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
     }
     private void limpiaPanelCalc()
     {
+        indicadorExcesoPermiso.Visible = indicadorDiasExceso.Visible = pnlAuditoriaHoras.Visible = false;
+        lblExcesoPermiso.Text = "0H 00M";
+        lblDiasExcesoPermiso.Text = "0";
+        lblConteoAuditoria.Text = "";
+        rptResumenAuditoria.DataSource = null;
+        rptResumenAuditoria.DataBind();
+        dgAuditoriaHoras.DataSource = null;
+        dgAuditoriaHoras.DataBind();
+        pnlPermisosHoras.Visible = false;
+        pnlCompensatorios.Visible = false;
+        dgCompensatorios.DataSource = null;
+        dgCompensatorios.DataBind();
+        lblCantCompensatorios.Text = lblCompRevisar.Text = "0";
+        lblCompAutorizadas.Text = lblCompUtilizadas.Text = lblCompSinUtilizar.Text = lblCompPendientes.Text = "0H 00M";
+        lblInasistencias.ToolTip = "";
+        dgPermisosHoras.DataSource = null;
+        dgPermisosHoras.DataBind();
+        lblDiasPermisoCompleto.Text = lblDiasJustificados.Text = lblPermisosRevisar.Text = "0";
+        lblHorasPermiso.Text = "0H 00M";
         lblHorasTrabajadas.Text = "0H 00M";
+        lblDiasTrabajados.Text = "0";
         lblAtrasos.Text = "0H 00M";
+        lblAtrasosColacion.Text = "0H 00M";
+        lblSalidaAnticipada.Text = "0H 00M";
+        lblDiasSalidaAnticipada.Text = "0";
+        lblAtrasosTotal.Text = "0H 00M";
+        lblDiasAtrasoColacion.Text = "0";
+        lblRevisarColacion.Text = "0";
         lblExtrasDiurnas.Text = "0H 00M";
         lblExtrasFestivas.Text = "0H 00M";
-        lblInasistencias.Text = "0";
+        lblInasistencias.Text = "0,00";
+        lblHorasInasistencia.Text = "0H 00M";
+        lblMediosDiasPermiso.Text = "0";
         dgCalculoHoras.DataSource = null;
         dgCalculoHoras.DataBind();
         lblEstadoCalculo.Text = "";
@@ -751,7 +896,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
         rlj.ls_anio = ddlAnio.SelectedValue;
 
         DataSet ds = rlj.mfCalcularHorasTrabajador();
-        if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
+        if (ds == null || ds.Tables.Count < 2 || ds.Tables[0].Rows.Count == 0)
         {
             mens.mensaje(Page, "No existen datos para exportar.");
             return;
@@ -767,9 +912,20 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
         excel.ColumnasSoloHora.Add("HORA_SALIDA_TURNO");
         excel.ColumnasSoloHora.Add("ENTRADA_REAL");
         excel.ColumnasSoloHora.Add("SALIDA_REAL");
+        excel.ColumnasSoloHora.Add("SALIDA_COLACION");
+        excel.ColumnasSoloHora.Add("REGRESO_COLACION");
+        excel.ColumnasSoloHora.Add("HORA_INICIO_PERMISO");
+        excel.ColumnasSoloHora.Add("HORA_FIN_PERMISO");
+        excel.ColumnasSoloHora.Add("HORA_ENTRADA_EXIGIBLE");
+        excel.ColumnasSoloHora.Add("HORA_SALIDA_EXIGIBLE");
+        excel.ColumnasSoloHora.Add("INICIO_COMPENSATORIO_ENTRADA");
+        excel.ColumnasSoloHora.Add("FIN_COMPENSATORIO_ENTRADA");
+        excel.ColumnasSoloHora.Add("INICIO_COMPENSATORIO_SALIDA");
+        excel.ColumnasSoloHora.Add("FIN_COMPENSATORIO_SALIDA");
+        excel.ColumnasSoloHora.AddRange(new[] { "INICIO_AUTORIZADO", "FIN_AUTORIZADO", "SALIDA", "REGRESO" });
         excel.ColumnasSoloFecha.Add("FECHA");
 
-        excel.Exportar(ds.Tables[0], "calculo_trab_" + ddlMes.SelectedValue + "_" + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[0].Text));
+        excel.ExportarCalculoHoras(ds, "calculo_trab_" + ddlMes.SelectedValue + "_" + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[0].Text));
     }
     #endregion
 
@@ -840,7 +996,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
         rlj.ls_anio = ddlAnio.SelectedValue;
 
         DataSet ds = rlj.mfCalcularHorasTrabajador();
-        if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
+        if (ds == null || ds.Tables.Count < 2 || ds.Tables[0].Rows.Count == 0)
         {
             mens.mensaje(Page, "No existen datos para generar reporte.");
             return;
@@ -852,38 +1008,9 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
         pdf.MostrarNumeracion = true;
         pdf.OrientacionHorizontal = true;
 
-        //columnas a excluir
-        pdf.ColumnasExcluir.Add("IDUSUARIO");
-        pdf.ColumnasExcluir.Add("RUT");
-        pdf.ColumnasExcluir.Add("EXIGE_JORNADA");
-        //pdf.ColumnasExcluir.Add("TIENE_TURNO");
-        pdf.ColumnasExcluir.Add("MINUTOS_TRABAJADOS");
-        pdf.ColumnasExcluir.Add("MINUTOS_ATRASO");
-        pdf.ColumnasExcluir.Add("MINUTOS_EXTRAS_DIURNAS");
-        pdf.ColumnasExcluir.Add("MINUTOS_EXTRAS_FESTIVAS");
-        pdf.ColumnasExcluir.Add("IDTURNOS");
-
-        //segunda tabla
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_TRABAJADOS");
-        pdf.ColumnasExcluir.Add("TOTAL_HORAS_TRABAJADAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_ATRASO");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS_DIURNAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS_FESTIVAS");
-
-        //configurar columnas formato fecha hora
-        pdf.ColumnasSoloHora.Add("HORA_ENTRADA_TURNO");
-        pdf.ColumnasSoloHora.Add("HORA_SALIDA_TURNO");
-        pdf.ColumnasSoloHora.Add("ENTRADA_REAL");
-        pdf.ColumnasSoloHora.Add("SALIDA_REAL");
-
-        //configurar ancho columnas
-        pdf.AnchosColumnas.Add("DIA", 15f);
-        pdf.AnchosColumnas.Add("FECHA", 18f);
-
         // Tabla adicional: resumen
-        pdf.TablasAdicionales.Add(ds.Tables[1]);
-        pdf.TitulosTablasAdicionales.Add("Resumen del Período:");
+        ReporteHoras.AgregarResumenPdf(pdf, ds, "Resumen del período", "Permisos del período");
+        ReporteHoras.ConfigurarPdf(pdf, ds.Tables[0]);
 
         pdf.InformacionAdicional.Add("Favor verificar bien los datos antes de generar el cálculo final.");
 
@@ -994,8 +1121,11 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
                 pdf.TablasAdicionales.Add(ds1.Tables[0]);
                 pdf.TitulosTablasAdicionales.Add(i + ".1) Detalle diario: " + nombre + " - RUT: " + rut);
 
-                pdf.TablasAdicionales.Add(ds1.Tables[1]);
-                pdf.TitulosTablasAdicionales.Add(i + ".2) Resumen del Período: " + nombre + " - RUT: " + rut);
+                ReporteHoras.AgregarResumenPdf(pdf, ds1,
+                    i + ".2) Resumen del período · " + nombre + " - RUT " + rut,
+                    i + ".3) Permisos del período · " + nombre + " - RUT " + rut,
+                    i + ".4) Horas compensatorias · " + nombre + " - RUT " + rut,
+                    i + ".5) Auditoría de movimientos intermedios · " + nombre + " - RUT " + rut);
 
                 hayDatos = true;
                 i++;
@@ -1031,32 +1161,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
         pdf.MostrarTablaPrincipal = false;//para ocultar tabla de detalle principal, y dejar listado por trabajador
         pdf.MargenInferior = 35f;
 
-        // Columnas a excluir
-        pdf.ColumnasExcluir.Add("IDUSUARIO");
-        pdf.ColumnasExcluir.Add("RUT");
-        pdf.ColumnasExcluir.Add("EXIGE_JORNADA");
-        pdf.ColumnasExcluir.Add("MINUTOS_TRABAJADOS");
-        pdf.ColumnasExcluir.Add("MINUTOS_ATRASO");
-        pdf.ColumnasExcluir.Add("MINUTOS_EXTRAS_DIURNAS");
-        pdf.ColumnasExcluir.Add("MINUTOS_EXTRAS_FESTIVAS");
-        pdf.ColumnasExcluir.Add("IDTURNOS");
-
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_TRABAJADOS");
-        pdf.ColumnasExcluir.Add("TOTAL_HORAS_TRABAJADAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_ATRASO");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS_DIURNAS");
-        pdf.ColumnasExcluir.Add("TOTAL_MINUTOS_EXTRAS_FESTIVAS");
-
-        // Formato fecha y hora
-        pdf.ColumnasSoloHora.Add("HORA_ENTRADA_TURNO");
-        pdf.ColumnasSoloHora.Add("HORA_SALIDA_TURNO");
-        pdf.ColumnasSoloHora.Add("ENTRADA_REAL");
-        pdf.ColumnasSoloHora.Add("SALIDA_REAL");
-
-        // Ancho columnas
-        pdf.AnchosColumnas.Add("DIA", 15f);
-        pdf.AnchosColumnas.Add("FECHA", 18f);
+        ReporteHoras.ConfigurarPdf(pdf);
 
         pdf.InformacionAdNeg.Add("Favor verificar bien los datos antes de generar el cálculo final.");
 

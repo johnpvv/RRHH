@@ -35,16 +35,20 @@ public class ClassExcelExportar
 
     public void Exportar(DataTable dt, string nombreArchivo)
     {
-        if (dt == null || dt.Columns.Count == 0)
-            return;
+        ExportarLibro(dt, null, nombreArchivo);
+    }
 
-        dt = dt.Copy();
+    public void ExportarCalculoHoras(DataSet calculo, string nombreArchivo)
+    {
+        if (calculo == null || calculo.Tables.Count < 2)
+            throw new ArgumentException("Se requiere el detalle y el resumen de horas.", "calculo");
+        DataTable auditoria = calculo.Tables.Count >= 3 ? calculo.Tables[2] : null;
+        ExportarLibro(calculo.Tables[0], calculo.Tables[1], nombreArchivo, auditoria);
+    }
 
-        foreach (string columna in ColumnasExcluir)
-            if (dt.Columns.Contains(columna))
-                dt.Columns.Remove(columna);
-
-        if (dt.Columns.Count == 0)
+    private void ExportarLibro(DataTable dt, DataTable resumen, string nombreArchivo, DataTable auditoria = null)
+    {
+        if (dt == null || dt.Columns.Count == 0 || dt.Columns.Cast<DataColumn>().All(c => ColumnasExcluir.Contains(c.ColumnName)))
             return;
 
         using (MemoryStream ms = new MemoryStream())
@@ -109,105 +113,119 @@ public class ClassExcelExportar
                     )
                 );
                 stylesPart.Stylesheet.Save();
-                WorksheetPart worksheetPart = workbookPart.AddNewPart<WorksheetPart>();
-                SheetData sheetData = new SheetData();
-                worksheetPart.Worksheet = new Worksheet(sheetData);
-
                 Sheets sheets = workbookPart.Workbook.AppendChild(new Sheets());
-
-                Sheet sheet = new Sheet
-                {
-                    Name = "Hoja1",
-                    SheetId = 1,
-                    Id = workbookPart.GetIdOfPart(worksheetPart)
-                };
-
-                sheets.Append(sheet);
-                // Anchos de columnas
-                List<int> anchos = new List<int>();
-
-                foreach (DataColumn column in dt.Columns)
-                    anchos.Add(column.ColumnName.Length);
-
-                // Encabezado
-                Row headerRow = new Row();
-                for (int i = 0; i < dt.Columns.Count; i++)
-                {
-                    Cell cell = new Cell
-                    {
-                        DataType = CellValues.InlineString,
-                        StyleIndex = 1,
-                        InlineString = new InlineString(
-                            new Text(dt.Columns[i].ColumnName)
-                        )
-                    };
-                    headerRow.Append(cell);
-                }
-                sheetData.Append(headerRow);
-                // Datos
-                foreach (DataRow row in dt.Rows)
-                {
-                    Row dataRow = new Row();
-
-                    for (int i = 0; i < dt.Columns.Count; i++)
-                    {
-                        object valor = row[i];
-                        // Identificar si la columna es solo hora
-                        bool soloHora = ColumnasSoloHora.Any(
-                            c => string.Equals(
-                                c,
-                                dt.Columns[i].ColumnName,
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                        );
-                        bool soloFecha = ColumnasSoloFecha.Any(
-                            c => string.Equals(
-                                c,
-                                dt.Columns[i].ColumnName,
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                        );
-
-                        string texto = "";
-                        if (valor != DBNull.Value && valor != null)
-                        {
-                            if (soloHora && valor is DateTime)
-                                texto = ((DateTime)valor).ToString("HH:mm:ss");
-                            else if (soloHora && valor is TimeSpan)
-                                texto = ((TimeSpan)valor).ToString(@"hh\:mm\:ss");
-                            else if (soloFecha && valor is DateTime)
-                                texto = ((DateTime)valor).ToString("dd/MM/yyyy");
-                            else
-                                texto = valor.ToString();
-                        }
-                        if (texto.Length > anchos[i])
-                            anchos[i] = texto.Length;
-
-                        dataRow.Append(CrearCelda(valor, soloHora, soloFecha));
-                    }
-                    sheetData.Append(dataRow);
-                }
-                // Aplicar anchos
-                Columns columns = new Columns();
-
-                for (int i = 0; i < anchos.Count; i++)
-                {
-                    double ancho = Math.Min(anchos[i] + 2, 50);
-
-                    columns.Append(new Column
-                    {
-                        Min = (uint)(i + 1),
-                        Max = (uint)(i + 1),
-                        Width = ancho,
-                        CustomWidth = true
-                    });
-                }
-                worksheetPart.Worksheet.InsertAt(columns, 0);
-
+                AgregarHoja(workbookPart, sheets, dt, 1, resumen == null ? "Hoja1" : "Detalle diario");
+                if (resumen != null)
+                    AgregarHoja(workbookPart, sheets, resumen, 2, "Resumen mensual");
+                if (auditoria != null && auditoria.Columns.Contains("CONCEPTO"))
+                    AgregarHoja(workbookPart, sheets, auditoria, 3, "Auditoría de movimientos");
                 workbookPart.Workbook.Save();
             }
             Descargar(ms, nombreArchivo);
         }
+    }
+
+    private void AgregarHoja(WorkbookPart workbookPart, Sheets sheets, DataTable dt, uint id, string nombre)
+    {
+        dt = dt.Copy();
+        foreach (string columna in ColumnasExcluir)
+            if (dt.Columns.Contains(columna))
+                dt.Columns.Remove(columna);
+        if (dt.Columns.Count == 0)
+            return;
+        WorksheetPart worksheetPart = workbookPart.AddNewPart<WorksheetPart>();
+        SheetData sheetData = new SheetData();
+        worksheetPart.Worksheet = new Worksheet(sheetData);
+
+        Sheet sheet = new Sheet
+        {
+            Name = nombre,
+            SheetId = id,
+            Id = workbookPart.GetIdOfPart(worksheetPart)
+        };
+
+        sheets.Append(sheet);
+        // Anchos de columnas
+        List<int> anchos = new List<int>();
+
+        foreach (DataColumn column in dt.Columns)
+            anchos.Add(column.ColumnName.Length);
+
+        // Encabezado
+        Row headerRow = new Row();
+        for (int i = 0; i < dt.Columns.Count; i++)
+        {
+            Cell cell = new Cell
+            {
+                DataType = CellValues.InlineString,
+                StyleIndex = 1,
+                InlineString = new InlineString(
+                    new Text(dt.Columns[i].ColumnName)
+                )
+            };
+            headerRow.Append(cell);
+        }
+        sheetData.Append(headerRow);
+        // Datos
+        foreach (DataRow row in dt.Rows)
+        {
+            Row dataRow = new Row();
+
+            for (int i = 0; i < dt.Columns.Count; i++)
+            {
+                object valor = row[i];
+                // Identificar si la columna es solo hora
+                bool soloHora = ColumnasSoloHora.Any(
+                    c => string.Equals(
+                        c,
+                        dt.Columns[i].ColumnName,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                );
+                bool soloFecha = ColumnasSoloFecha.Any(
+                    c => string.Equals(
+                        c,
+                        dt.Columns[i].ColumnName,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                );
+
+                string texto = "";
+                if (valor != DBNull.Value && valor != null)
+                {
+                    if (soloHora && valor is DateTime)
+                        texto = ((DateTime)valor).ToString("HH:mm:ss");
+                    else if (soloHora && valor is TimeSpan)
+                        texto = ((TimeSpan)valor).ToString(@"hh\:mm\:ss");
+                    else if (soloFecha && valor is DateTime)
+                        texto = ((DateTime)valor).ToString("dd/MM/yyyy");
+                    else
+                        texto = valor.ToString();
+                }
+                if (texto.Length > anchos[i])
+                    anchos[i] = texto.Length;
+
+                dataRow.Append(CrearCelda(valor, soloHora, soloFecha));
+            }
+            sheetData.Append(dataRow);
+        }
+        // Aplicar anchos
+        Columns columns = new Columns();
+
+        for (int i = 0; i < anchos.Count; i++)
+        {
+            double ancho = Math.Min(anchos[i] + 2, 50);
+
+            columns.Append(new Column
+            {
+                Min = (uint)(i + 1),
+                Max = (uint)(i + 1),
+                Width = ancho,
+                CustomWidth = true
+            });
+        }
+        worksheetPart.Worksheet.InsertAt(columns, 0);
+        worksheetPart.Worksheet.Save();
     }
 
     private static Cell CrearCelda(object valor, bool soloHora = false, bool soloFecha = false)
