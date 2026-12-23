@@ -431,7 +431,7 @@ public class ClassPaciente
 
         //lsSql = "uspListaComunas " + idregion;
 
-        con = bd.fnGetConnRH();
+        con = bd.fnGetConn();
         aoDF = bd.Fill(con, lsSql);
         con.Close();
         return aoDF;

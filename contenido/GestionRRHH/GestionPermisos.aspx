@@ -60,8 +60,8 @@
         <script type="text/javascript">
             function invalidarValidacionPermiso() {
                 var validado = document.getElementById('<%= hdPermisoValidado.ClientID %>');
-            var guardar = document.getElementById('<%= btnGuardarPermiso.ClientID %>');
-            var resultado = document.getElementById('<%= pnlResultadoValidacion.ClientID %>');
+                var guardar = document.getElementById('<%= btnGuardarPermiso.ClientID %>');
+                var resultado = document.getElementById('<%= pnlResultadoValidacion.ClientID %>');
                 if (validado) validado.value = '0';
                 if (guardar) guardar.disabled = true;
                 if (resultado) resultado.style.display = 'none';
@@ -69,7 +69,7 @@
 
             function configurarJornadasPermiso(invalidar) {
                 var ddlTipo = document.getElementById('<%= ddlTipoPermiso.ClientID %>');
-            var ddlJornada = document.getElementById('<%= ddlJornadaPermiso.ClientID %>');
+                var ddlJornada = document.getElementById('<%= ddlJornadaPermiso.ClientID %>');
                 if (!ddlTipo || !ddlJornada) return;
                 var opcionTipo = ddlTipo.options[ddlTipo.selectedIndex];
                 var tipoDuracion = opcionTipo ? opcionTipo.getAttribute("data-tipo-duracion") : null;
@@ -105,7 +105,7 @@
                 }
             }
         </script>
-        <ajaxToolkit:TabContainer runat="server" ID="TC_1" Height="100%" Width="100%" ScrollBars="Auto" ActiveTabIndex="0">
+        <ajaxToolkit:TabContainer runat="server" ID="TC_1" Height="100%" Width="100%" ActiveTabIndex="0">
             <ajaxToolkit:TabPanel runat="server" ID="TabPanel1">
                 <HeaderTemplate>Gestión Permisos</HeaderTemplate>
                 <ContentTemplate>
@@ -480,7 +480,6 @@
                             Visible="false"
                             OnClick="btnAnularPermiso_Click"
                             OnClientClick="return confirm('¿Está seguro de que desea anular este permiso? Esta acción cambiará su estado.');" />
-                    </div>
                     </div>
                 </ContentTemplate>
             </ajaxToolkit:TabPanel>

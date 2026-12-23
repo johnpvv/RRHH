@@ -18,11 +18,13 @@ public class ClassExcelExportar
     public List<string> ColumnasExcluir { get; private set; }
     public List<string> ColumnasSoloHora { get; private set; }
     public List<string> ColumnasSoloFecha { get; private set; }
+    public List<string> NombresHojas { get; set; }
     public ClassExcelExportar()
     {
         ColumnasExcluir = new List<string>();
         ColumnasSoloHora = new List<string>();
         ColumnasSoloFecha = new List<string>();
+        NombresHojas = new List<string>();
     }
 
     public void Exportar(DataSet ds, string nombreArchivo)
@@ -30,25 +32,28 @@ public class ClassExcelExportar
         if (ds == null || ds.Tables.Count == 0)
             return;
 
+        if (NombresHojas != null && NombresHojas.Count > 0)
+        {
+            List<DataTable> tablas = ds.Tables.Cast<DataTable>().ToList();
+            ExportarLibro(tablas, nombreArchivo, NombresHojas);
+            return;
+        }
+
         Exportar(ds.Tables[0], nombreArchivo);
     }
 
     public void Exportar(DataTable dt, string nombreArchivo)
     {
-        ExportarLibro(dt, null, nombreArchivo);
+        if (dt == null)
+            return;
+
+        ExportarLibro(new List<DataTable> { dt }, nombreArchivo, null);
     }
 
-    public void ExportarCalculoHoras(DataSet calculo, string nombreArchivo)
+    private void ExportarLibro(List<DataTable> tablas, string nombreArchivo, IList<string> nombresHojas)
     {
-        if (calculo == null || calculo.Tables.Count < 2)
-            throw new ArgumentException("Se requiere el detalle y el resumen de horas.", "calculo");
-        DataTable auditoria = calculo.Tables.Count >= 3 ? calculo.Tables[2] : null;
-        ExportarLibro(calculo.Tables[0], calculo.Tables[1], nombreArchivo, auditoria);
-    }
-
-    private void ExportarLibro(DataTable dt, DataTable resumen, string nombreArchivo, DataTable auditoria = null)
-    {
-        if (dt == null || dt.Columns.Count == 0 || dt.Columns.Cast<DataColumn>().All(c => ColumnasExcluir.Contains(c.ColumnName)))
+        if (tablas == null || tablas.Count == 0 ||
+            tablas.All(dt => dt == null || dt.Columns.Count == 0 || dt.Columns.Cast<DataColumn>().All(c => ColumnasExcluir.Contains(c.ColumnName))))
             return;
 
         using (MemoryStream ms = new MemoryStream())
@@ -114,11 +119,15 @@ public class ClassExcelExportar
                 );
                 stylesPart.Stylesheet.Save();
                 Sheets sheets = workbookPart.Workbook.AppendChild(new Sheets());
-                AgregarHoja(workbookPart, sheets, dt, 1, resumen == null ? "Hoja1" : "Detalle diario");
-                if (resumen != null)
-                    AgregarHoja(workbookPart, sheets, resumen, 2, "Resumen mensual");
-                if (auditoria != null && auditoria.Columns.Contains("CONCEPTO"))
-                    AgregarHoja(workbookPart, sheets, auditoria, 3, "Auditoría de movimientos");
+                uint idHoja = 1;
+                for (int i = 0; i < tablas.Count; i++)
+                {
+                    string nombreHoja = nombresHojas != null && i < nombresHojas.Count && !string.IsNullOrWhiteSpace(nombresHojas[i])
+                        ? nombresHojas[i]
+                        : "Hoja" + (i + 1).ToString(CultureInfo.InvariantCulture);
+                    AgregarHoja(workbookPart, sheets, tablas[i], idHoja, nombreHoja);
+                    idHoja++;
+                }
                 workbookPart.Workbook.Save();
             }
             Descargar(ms, nombreArchivo);
@@ -127,6 +136,9 @@ public class ClassExcelExportar
 
     private void AgregarHoja(WorkbookPart workbookPart, Sheets sheets, DataTable dt, uint id, string nombre)
     {
+        if (dt == null || dt.Columns.Count == 0 || dt.Columns.Cast<DataColumn>().All(c => ColumnasExcluir.Contains(c.ColumnName)))
+            return;
+
         dt = dt.Copy();
         foreach (string columna in ColumnasExcluir)
             if (dt.Columns.Contains(columna))

@@ -561,7 +561,9 @@
             <br />
             <div class="bloque">
                 <div class="subtitulo-seccion-violeta">
-                    3.- Resultado: 
+                    3.- Resultado:                     
+                </div>
+                <div class="campo">
                     <asp:Label ID="lblEstadoCalculo" runat="server" CssClass="textoNormLeft" />
                 </div>
             </div>

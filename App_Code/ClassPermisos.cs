@@ -320,7 +320,7 @@ public class ClassPermisos
                 return;
             }
 
-            cn = bd.fnGetConnRH();
+            cn = bd.fnGetConn();
 
             using (SqlCommand cmd = new SqlCommand("dbo.PU_VALIDAR_PERMISO_EXCEL", cn))
             {

@@ -162,6 +162,15 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
     {
         CargarMarcasTrabajador();
         CargarCentrosMarca();
+
+        string script =
+            "var detalle = document.getElementById('" + divDetalleMarcas.ClientID + "');" +
+            "if (detalle) {" +
+            "  var y = detalle.getBoundingClientRect().top + window.pageYOffset - 12;" +
+            "  window.scrollTo({ top: y, behavior: 'smooth' });" +
+            "}";
+
+        ScriptManager.RegisterStartupScript(this, GetType(), "scrollDetalleMarcas", script, true);
     }
     protected void dgTrabajadores_PageIndexChanging(object sender, GridViewPageEventArgs e)
     {
@@ -206,6 +215,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
             hdIdReloj.Value = r["IDRELOJ"].ToString();
         }
     }
+
     private void CargarMarcasTrabajador()
     {
         string idSeleccion = dgTrabajadores.SelectedDataKey.Values["ID_SELECCION"].ToString();
@@ -219,7 +229,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
         if (idSeleccion.StartsWith("U:"))
         {
             rlj.ls_iduser = idSeleccion.Substring(2);
-            lblTituloMarcas.Text = dgTrabajadores.SelectedRow.Cells[2].Text;
+            lblTituloMarcas.Text = dgTrabajadores.SelectedRow.Cells[0].Text + " (" + dgTrabajadores.SelectedRow.Cells[2].Text + ")";
         }
         else if (idSeleccion.StartsWith("R:"))
         {
@@ -650,8 +660,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
                     lblExtrasFestivas.Text = fila["TOTAL_HORAS_EXTRAS_FESTIVAS_TEXTO"].ToString();
                     lblInasistencias.Text = ReporteHoras.Dias(fila["TOTAL_INASISTENCIAS"]);
                     lblInasistencias.ToolTip = ReporteHoras.DiasExactos(fila["TOTAL_INASISTENCIAS"]) + " días";
-                    lblHorasInasistencia.Text = fila.Table.Columns.Contains("TOTAL_HORAS_INASISTENCIA_TEXTO")
-                        ? fila["TOTAL_HORAS_INASISTENCIA_TEXTO"].ToString() : "—";
+                    lblHorasInasistencia.Text = fila.Table.Columns.Contains("TOTAL_HORAS_INASISTENCIA_TEXTO") ? fila["TOTAL_HORAS_INASISTENCIA_TEXTO"].ToString() : "—";
                     lblDiasTrabajados.Text = fila["TOTAL_DIAS_TRABAJADOS"].ToString();
                 }
                 CargarPermisosHoras(ds);
@@ -660,8 +669,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
                 btnExportarCalcExcel.Visible = true;
                 btnExportarPDFHoras.Visible = true;
                 lblTituloCalculoHoras.Text = lblTituloMarcas.Text;
-                lblEstadoCalculo.Text = incluyeSalida ? "Cálculo generado correctamente."
-                    : "El procedimiento instalado todavía no incluye las salidas anticipadas.";
+                lblEstadoCalculo.Text = incluyeSalida ? "Cálculo generado correctamente." : "El procedimiento instalado todavía no incluye las salidas anticipadas.";
             }
             else
             {
@@ -714,13 +722,11 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
 
         DataRow resumen = calculo.Tables[1].Rows[0];
         lblDiasPermisoCompleto.Text = resumen["TOTAL_DIAS_PERMISO_COMPLETO"].ToString();
-        lblMediosDiasPermiso.Text = resumen.Table.Columns.Contains("TOTAL_DIAS_PERMISO_MEDIO")
-            ? resumen["TOTAL_DIAS_PERMISO_MEDIO"].ToString() : "—";
+        lblMediosDiasPermiso.Text = resumen.Table.Columns.Contains("TOTAL_DIAS_PERMISO_MEDIO") ? resumen["TOTAL_DIAS_PERMISO_MEDIO"].ToString() : "—";
         lblDiasJustificados.Text = ReporteHoras.Dias(resumen["TOTAL_DIAS_JUSTIFICADOS"]);
         lblHorasPermiso.Text = resumen["TOTAL_HORAS_PERMISO_TEXTO"].ToString();
         lblPermisosRevisar.Text = resumen["TOTAL_DIAS_PERMISO_REVISAR"].ToString();
-        lblPermisosRevisar.CssClass = Convert.ToInt32(resumen["TOTAL_DIAS_PERMISO_REVISAR"]) > 0
-            ? "permiso-pendiente" : "";
+        lblPermisosRevisar.CssClass = Convert.ToInt32(resumen["TOTAL_DIAS_PERMISO_REVISAR"]) > 0 ? "permiso-pendiente" : "";
 
         DataTable permisos = ReporteHoras.PermisosPorFecha(calculo.Tables[0]);
         pnlDetallePermisos.Visible = permisos.Rows.Count > 0;
@@ -744,8 +750,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
         lblCompSinUtilizar.Text = ReporteHoras.HorasCompensatorias(resumen, "NO_UTILIZADOS", true);
         lblCompPendientes.Text = ReporteHoras.HorasCompensatorias(resumen, "PENDIENTES", true);
         lblCompRevisar.Text = resumen["TOTAL_DIAS_COMPENSATORIOS_REVISAR"].ToString();
-        lblCompRevisar.CssClass = Convert.ToInt32(resumen["TOTAL_DIAS_COMPENSATORIOS_REVISAR"]) > 0
-            ? "permiso-pendiente" : "";
+        lblCompRevisar.CssClass = Convert.ToInt32(resumen["TOTAL_DIAS_COMPENSATORIOS_REVISAR"]) > 0 ? "permiso-pendiente" : "";
         dgCompensatorios.DataSource = compensatorios;
         dgCompensatorios.DataBind();
     }
@@ -768,7 +773,7 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
             BoundField campo = dgCalculoHoras.Columns[i] as BoundField;
             if (campo != null && campo.Visible && campo.DataField.StartsWith("ESTADO_")
                 && Convert.ToString(DataBinder.Eval(e.Row.DataItem, campo.DataField))
-                    .StartsWith("Revisar", StringComparison.OrdinalIgnoreCase))
+                .StartsWith("Revisar", StringComparison.OrdinalIgnoreCase))
                 e.Row.Cells[i].CssClass = "revisar-colacion";
         }
 
@@ -925,7 +930,8 @@ public partial class contenido_GestionRRHH_GestionMarcaciones : System.Web.UI.Pa
         excel.ColumnasSoloHora.AddRange(new[] { "INICIO_AUTORIZADO", "FIN_AUTORIZADO", "SALIDA", "REGRESO" });
         excel.ColumnasSoloFecha.Add("FECHA");
 
-        excel.ExportarCalculoHoras(ds, "calculo_trab_" + ddlMes.SelectedValue + "_" + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[0].Text));
+        excel.NombresHojas.AddRange(new[] { "Detalle diario", "Resumen mensual", "Auditoría de movimientos" });
+        excel.Exportar(ds, "calculo_trab_" + ddlMes.SelectedValue + "_" + System.Web.HttpUtility.HtmlDecode(dgTrabajadores.SelectedRow.Cells[0].Text));
     }
     #endregion
 

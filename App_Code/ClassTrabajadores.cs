@@ -144,7 +144,7 @@ public class ClassTrabajadores
             ON UOP.CODUNIOP = P.CODUNIOP
         WHERE P.RUT = @RUT";
 
-        using (SqlConnection cn = bd.fnGetConnRH())
+        using (SqlConnection cn = bd.fnGetConn())
         using (SqlCommand cmd = new SqlCommand(lsSql, cn))
         {
             cmd.Parameters.Add("@RUT", SqlDbType.VarChar).Value = ls_rut;
@@ -160,7 +160,7 @@ public class ClassTrabajadores
     public string mfExistePersona()
     {
         string lsRet = "";
-        con = bd.fnGetConnRH();
+        con = bd.fnGetConn();
         try
         {
             string lsSql;
@@ -266,7 +266,7 @@ public class ClassTrabajadores
                     "CODUNIOP = " + ls_centro +" "+
                     "WHERE RUT = " + ls_rut;
         }
-        con = bd.fnGetConnRH();
+        con = bd.fnGetConn();
         lsRet = bd.EjecutarComando(con, lsSql);
 
         con.Close();
@@ -290,7 +290,7 @@ public class ClassTrabajadores
             "IDUSERMOD	=  " + ls_iduser + ", " +
             "F_H_MOD   =   GETDATE() " +
             "WHERE RUT = " + ls_rut;
-        con = bd.fnGetConnRH();
+        con = bd.fnGetConn();
         lsRet = bd.EjecutarComando(con, lsSql);
 
         con.Close();
@@ -299,7 +299,7 @@ public class ClassTrabajadores
     public string mfDevuelveID()
     {
         string lsRet = "";
-        con = bd.fnGetConnRH();
+        con = bd.fnGetConn();
         try
         {
             string lsSql;
@@ -320,7 +320,7 @@ public class ClassTrabajadores
     public string mfDevuelveRut(string id)
     {
         string lsRet = "";
-        con = bd.fnGetConnRH();
+        con = bd.fnGetConn();
         try
         {
             string lsSql;
@@ -361,7 +361,7 @@ public class ClassTrabajadores
 
         //lsSql = "uspListaComunas " + idregion;
 
-        con = bd.fnGetConnRH();
+        con = bd.fnGetConn();
         aoDF = bd.Fill(con, lsSql);
         con.Close();
         return aoDF;
@@ -373,7 +373,7 @@ public class ClassTrabajadores
 
         lsSql = "SELECT IDESTADOCIVIL, DESCRIPCION FROM TG_EST_CIVIL ";
 
-        con = bd.fnGetConnRH();
+        con = bd.fnGetConn();
         aoDF = bd.Fill(con, lsSql);
         con.Close();
         return aoDF;
@@ -385,7 +385,7 @@ public class ClassTrabajadores
 
         lsSql = "SELECT IDPREVISION, DESCRIPCION FROM TG_PREVISION ";
 
-        con = bd.fnGetConnRH();
+        con = bd.fnGetConn();
         aoDF = bd.Fill(con, lsSql);
         con.Close();
         return aoDF;
@@ -520,7 +520,7 @@ public class ClassTrabajadores
             "FROM " + modConstantes.gsDbRH + "M_USUARIOS P " +
             "WHERE	(P.IDUSUARIO = " + ls_iduser + " ) ";
 
-        con = bd.fnGetConnRH();
+        con = bd.fnGetConn();
         aoCod = bd.Fill(con, lsSql);
         con.Close();
         return aoCod;

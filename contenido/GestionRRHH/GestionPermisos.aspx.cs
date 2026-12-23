@@ -317,7 +317,8 @@ public partial class contenido_GestionRRHH_GestionPermisos : System.Web.UI.Page
 
         hdIdPermiso.Value = fila["IDPERMISO"].ToString();
         hdIdUsuario.Value = fila["IDUSUARIO"].ToString();
-
+        txtRutTrabajador.Text = fila["RUT_C"].ToString();
+        btnBuscarTrabajador.Enabled = false;
         txtRutTrabajador.Enabled = false;
         lblTrabajador.Text = fila["TRABAJADOR"].ToString() + "&nbsp;<img src='../../imagenes/check.png' width='16px' height='16px' Title='Trabajador Cargado Correctamente.'/>";
 
