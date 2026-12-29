@@ -26,6 +26,7 @@
                             <asp:TreeNode NavigateUrl="~/contenido/GestionRRHH/GestionEquivalenciaReloj.aspx" Target="main" ImageUrl="~/imagenes/menu/calculos.png" Text="Equivalencia Relojes" ToolTip="Equivalencia" Value="MANT_ROLES"></asp:TreeNode>
                             <asp:TreeNode NavigateUrl="~/contenido/GestionRRHH/GestionSincronizacion.aspx" Target="main" ImageUrl="~/imagenes/menu/ajustesusuario.png" Text="Sincronización" ToolTip="Sincronización" Value="MANT_ROLES"></asp:TreeNode>
                             <asp:TreeNode NavigateUrl="~/contenido/GestionRRHH/GestionPermisos.aspx" Target="main" ImageUrl="~/imagenes/menu/archivos.png" Text="Gestión Permisos" ToolTip="Permisos" Value="MANT_ROLES"></asp:TreeNode>
+                            <asp:TreeNode NavigateUrl="~/contenido/GestionRRHH/GestionHorasExtra.aspx" Target="main" ImageUrl="~/imagenes/menu/ajustesaccesos.png" Text="Gestión Horas Extra" ToolTip="HH.EE" Value="MANT_ROLES"></asp:TreeNode>
                         </asp:TreeNode>
 
                         <asp:TreeNode Expanded="False" SelectAction="Expand" ImageUrl="~/imagenes/menu/compras.png" Text="Reportes" Value="Reportes" ToolTip="Reportes">
