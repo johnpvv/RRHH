@@ -20,9 +20,11 @@ public class ClassHorasExtra
     public int li_monto { get; set; }
     public int li_mes { get; set; }
     public int li_anio { get; set; }
+    public int li_idusuario_sesion { get; set; }
     // CONTROL DE ERRORES
     public string ls_mensaje { get; set; }
     public bool lb_error { get; set; }
+    
 
 
     // MÉTODO GENERAL PARA EJECUTAR PROCEDIMIENTOS
@@ -78,10 +80,53 @@ public class ClassHorasExtra
             new SqlParameter("@ANIO", SqlDbType.Int)
             {
                 Value = li_anio
+            },
+            new SqlParameter("@IDUSUARIO_SESION", SqlDbType.Int)
+            {
+                Value = li_idusuario_sesion
             }
         );
     }
     //buscar por detalla de trabajador
+    //public DataSet mfBuscarDetalleHorasExtra()
+    //{
+    //    SqlConnection cn = null;
+
+    //    try
+    //    {
+    //        cn = bd.fnGetConn();
+
+    //        using (SqlCommand cmd = new SqlCommand(@"
+    //        SELECT
+    //            IDHEXTRAS,
+    //            IDUSUARIO,
+    //            MONTO,
+    //            MES,
+    //            ANIO,
+    //            F_H_CREACION
+    //        FROM dbo.M_HORAS_EXTRAS
+    //        WHERE IDUSUARIO = @IDUSUARIO AND MES = @MES AND ANIO = @ANIO AND IDESTADO = 1", cn))
+    //        {
+    //            cmd.Parameters.Add("@IDUSUARIO", SqlDbType.Int).Value = li_idusuario;
+    //            cmd.Parameters.Add("@MES", SqlDbType.Int).Value = li_mes;
+    //            cmd.Parameters.Add("@ANIO", SqlDbType.Int).Value = li_anio;
+
+    //            DataSet ds = new DataSet();
+
+    //            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+    //            {
+    //                da.Fill(ds);
+    //            }
+
+    //            return ds;
+    //        }
+    //    }
+    //    finally
+    //    {
+    //        if (cn != null && cn.State != ConnectionState.Closed)
+    //            cn.Close();
+    //    }
+    //}
     public DataSet mfBuscarDetalleHorasExtra()
     {
         SqlConnection cn = null;
@@ -90,7 +135,7 @@ public class ClassHorasExtra
         {
             cn = bd.fnGetConn();
 
-            using (SqlCommand cmd = new SqlCommand(@"
+            string sql = @"
             SELECT
                 IDHEXTRAS,
                 IDUSUARIO,
@@ -99,8 +144,18 @@ public class ClassHorasExtra
                 ANIO,
                 F_H_CREACION
             FROM dbo.M_HORAS_EXTRAS
-            WHERE IDUSUARIO = @IDUSUARIO AND MES = @MES AND ANIO = @ANIO AND IDESTADO = 1", cn))
+            WHERE IDESTADO = 1
+              AND (
+                    (@IDHEXTRAS > 0 AND IDHEXTRAS = @IDHEXTRAS)
+                    OR
+                    (@IDHEXTRAS = 0
+                     AND IDUSUARIO = @IDUSUARIO
+                     AND MES = @MES
+                     AND ANIO = @ANIO))";
+
+            using (SqlCommand cmd = new SqlCommand(sql, cn))
             {
+                cmd.Parameters.Add("@IDHEXTRAS", SqlDbType.Int).Value = li_idhextras;
                 cmd.Parameters.Add("@IDUSUARIO", SqlDbType.Int).Value = li_idusuario;
                 cmd.Parameters.Add("@MES", SqlDbType.Int).Value = li_mes;
                 cmd.Parameters.Add("@ANIO", SqlDbType.Int).Value = li_anio;
@@ -222,21 +277,31 @@ public class ClassHorasExtra
             using (SqlCommand cmd = new SqlCommand(@"
             SELECT
                 U.IDUSUARIO,
-                CONVERT(VARCHAR(12), U.RUT) + '-' +
-                    LTRIM(RTRIM(U.DV)) AS RUT,
+                CONVERT(VARCHAR(12), U.RUT) + '-' + LTRIM(RTRIM(U.DV)) AS RUT,
                 LTRIM(RTRIM(CONCAT(
                     U.NOMBRE, ' ',
                     U.AP_PATERNO, ' ',
-                    U.AP_MATERNO))) AS NOMBRE,
-                UU.CODUNIOP,
-                OU.DESCRIPCION AS CENTRO
+                    U.AP_MATERNO
+                ))) AS NOMBRE,
+                STUFF
+                (
+                    (
+                        SELECT DISTINCT
+                            ', ' + OU.DESCRIPCION
+                        FROM dbo.M_USER_UNIDAD UU
+                        INNER JOIN dbo.M_UNIDAD_OPERATIVA OU ON OU.CODUNIOP = UU.CODUNIOP
+                        WHERE UU.IDUSUARIO = U.IDUSUARIO AND UU.IDESTADO = 1
+                        FOR XML PATH(''), TYPE
+                    ).value('.', 'VARCHAR(MAX)'),
+                    1, 2, ''
+                ) AS CENTRO
             FROM dbo.M_USUARIOS U
-            INNER JOIN dbo.M_USER_UNIDAD UU ON UU.IDUSUARIO = U.IDUSUARIO AND UU.IDESTADO = 1
-            INNER JOIN dbo.M_UNIDAD_OPERATIVA OU ON OU.CODUNIOP = UU.CODUNIOP
-            WHERE U.RUT = @RUT
-              AND U.DV = @DV
-              AND U.IDESTADO = 1
-            ORDER BY OU.DESCRIPCION", cn))
+            WHERE U.RUT = @RUT AND U.DV = @DV AND U.IDESTADO = 1
+              AND EXISTS
+              (
+                  SELECT 1
+                  FROM dbo.M_USER_UNIDAD UU
+                  WHERE UU.IDUSUARIO = U.IDUSUARIO  AND UU.IDESTADO = 1)", cn))
             {
                 cmd.Parameters.Add("@RUT", SqlDbType.Int).Value = rut;
                 cmd.Parameters.Add("@DV", SqlDbType.Char, 1).Value = dv;

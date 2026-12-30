@@ -144,12 +144,12 @@
                                         HeaderText="RUT" ItemStyle-Font-Bold="true" />
                                     <asp:BoundField DataField="NOMBRE"
                                         HeaderText="Trabajador" />
-                                    <asp:BoundField DataField="CENTRO"
-                                        HeaderText="Centro / Unidad" />
-                                    <asp:BoundField DataField="MES"
+                                    <asp:BoundField DataField="CENTROS"
+                                        HeaderText="Centros / Unidades" />
+                                    <asp:BoundField DataField="MES_NOMBRE"
                                         HeaderText="Mes" />
                                     <asp:BoundField DataField="ANIO"
-                                        HeaderText="Año" />                                    
+                                        HeaderText="Año" />
                                     <asp:BoundField DataField="HORAS_AUTORIZADAS"
                                         HeaderText="Horas autorizadas"
                                         ItemStyle-HorizontalAlign="Center" />
@@ -192,39 +192,38 @@
                         </div>
                         <asp:HiddenField ID="hdIdUsuario" runat="server" />
                         <asp:HiddenField ID="hdIdHorasExtra" runat="server" />
-                        <div class="filtros-grid">
-                            <div class="campo">
-                                <label>RUT trabajador:</label>
-                                <asp:TextBox ID="txtRutTrabajador" runat="server"
-                                    CssClass="form-control"
-                                    Width="160px"
-                                    MaxLength="20" />
+                        <asp:Panel ID="pnlRut" runat="server" DefaultButton="btnBuscarTrabajador">
+                            <div class="filtros-grid">
+                                <div class="campo">
+                                    <label>RUT trabajador:</label>
+                                    <asp:TextBox ID="txtRutTrabajador" runat="server"
+                                        CssClass="form-control"
+                                        Width="160px"
+                                        MaxLength="20" />
+                                </div>
+                                <div class="campo">
+                                    <label>&nbsp;</label>
+                                    <asp:Button ID="btnBuscarTrabajador" runat="server"
+                                        Text="Buscar trabajador"
+                                        CssClass="BotonPortalAzul"
+                                        CausesValidation="false"
+                                        OnClick="btnBuscarTrabajador_Click"
+                                        OnClientClick="mostrarSpinner();" />
+                                </div>
+                                <div class="campo">
+                                    <label>Trabajador seleccionado:</label>
+                                    <asp:Label ID="lblTrabajador" runat="server"
+                                        Text="Sin trabajador seleccionado" Font-Bold="true" />
+                                </div>
+                                <div class="campo">
+                                    <label>Centros / Unidades:</label>
+                                    <asp:Label ID="lblCentroTrabajador" runat="server" Text="-" Font-Bold="true" />
+                                </div>
+                                <div class="campo">
+                                    <asp:Label ID="lblMensajeHorasExtra" runat="server" ForeColor="Red" Font-Bold="true" />
+                                </div>
                             </div>
-                            <div class="campo">
-                                <label>&nbsp;</label>
-                                <asp:Button ID="btnBuscarTrabajador" runat="server"
-                                    Text="Buscar trabajador"
-                                    CssClass="BotonPortalAzul"
-                                    CausesValidation="false"
-                                    OnClick="btnBuscarTrabajador_Click"
-                                    OnClientClick="mostrarSpinner();" />
-                            </div>
-                            <div class="campo">
-                                <label>Trabajador seleccionado:</label>
-                                <asp:Label ID="lblTrabajador" runat="server"
-                                    Text="Sin trabajador seleccionado"
-                                    Font-Bold="true" />
-                            </div>
-                            <div class="campo">
-                                <label>Centro / Unidad:</label>
-                                <asp:Label ID="lblCentroTrabajador" runat="server"
-                                    Text="-" Font-Bold="true" />
-                            </div>
-                        </div>
-                        <asp:Label ID="lblMensajeHorasExtra" runat="server"
-                            Visible="false"
-                            ForeColor="Red"
-                            Font-Bold="true" />
+                        </asp:Panel>
                         <br />
                         <div class="bloque">
                             <div class="titulo-seccion-violeta">
@@ -234,32 +233,33 @@
                                 <div class="campo">
                                     <label>Mes:</label>
                                     <asp:DropDownList ID="ddlMesHoras" runat="server"
-                                        CssClass="form-control"
-                                        Width="160px">
+                                        CssClass="form-control" Width="160px"
+                                        AutoPostBack="true"
+                                        OnSelectedIndexChanged="ddlMesHoras_SelectedIndexChanged">
                                     </asp:DropDownList>
                                 </div>
                                 <div class="campo">
                                     <label>Año:</label>
                                     <asp:DropDownList ID="ddlAnioHoras" runat="server"
-                                        CssClass="form-control"
-                                        Width="120px">
+                                        CssClass="form-control" Width="120px"
+                                        AutoPostBack="true"
+                                        OnSelectedIndexChanged="ddlAnioHoras_SelectedIndexChanged">
                                     </asp:DropDownList>
                                 </div>
                                 <div class="campo">
                                     <label>Horas extras autorizadas:</label>
                                     <asp:TextBox ID="txtHorasAutorizadas" runat="server"
                                         CssClass="form-control"
-                                        Width="150px"
+                                        Width="100px"
                                         TextMode="Number"
                                         min="1"
                                         MaxLength="5" />
                                 </div>
+                                <div class="campo">
+                                    <asp:Label ID="lblResultadoHorasExtra" runat="server"
+                                        CssClass="textoNormLeft" ForeColor="Red" />
+                                </div>
                             </div>
-                        </div>
-                        <div style="margin-top: 20px;">
-                            <asp:Label ID="lblResultadoHorasExtra" runat="server"
-                                CssClass="textoNormLeft"
-                                ForeColor="Red" />
                         </div>
                         <div class="botones-form">
                             <asp:Button ID="btnGuardarHorasExtra" runat="server"
@@ -283,7 +283,94 @@
                     </div>
                 </ContentTemplate>
             </ajaxToolkit:TabPanel>
-
+            <ajaxToolkit:TabPanel ID="TabPanel3" runat="server">
+                <HeaderTemplate>Carga Masiva Excel</HeaderTemplate>
+                <ContentTemplate>
+                    <div class="bloque">
+                        <div class="titulo-seccion">
+                            Gestión Horas Extra Excel
+                        </div>
+                        <div class="filtros-grid">
+                            <div class="campo" style="grid-column: 1 / -1;">
+                                <label>Elegir archivo Excel a cargar:</label>
+                                <div class="archivo-personalizado">
+                                    <label for="<%= fuExcel.ClientID %>" class="btn-archivo">
+                                        <span style="font-size: 14px;">📎 Seleccionar archivo</span>
+                                    </label>
+                                    <asp:FileUpload
+                                        ID="fuExcel" runat="server"
+                                        CssClass="input-archivo-oculto"
+                                        onchange="mostrarNombreArchivoExcel(this);"
+                                        accept=".xlsx" />
+                                    <span id="nombreArchivoExcel" class="nombre-archivo">Ningún archivo seleccionado            
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="botones-form">
+                            <asp:Button ID="btnCargar" runat="server"
+                                Text="Procesar Excel"
+                                CssClass="BotonPortalVerde"
+                                OnClick="btnCargar_Click"
+                                OnClientClick="mostrarSpinner();" />
+                            <asp:Button ID="btnPlantilla" runat="server"
+                                Text="Descargar Plantilla Ejemplo"
+                                CssClass="BotonPortalAmarillo"
+                                OnClick="btnPlantilla_Click" />
+                        </div>
+                        <div style="margin-top: 30px;">
+                            <asp:Label ID="lbMensaje" runat="server" CssClass="textoNormLeft" ForeColor="Red" />
+                        </div>
+                        <div class="campo">
+                            <asp:GridView ID="dgData"
+                                runat="server"
+                                AutoGenerateColumns="False"
+                                Width="100%"
+                                CssClass="grid-reloj"
+                                GridLines="None"
+                                CellPadding="6"
+                                EmptyDataText="No se ha cargado ningún dato al sistema"
+                                EmptyDataRowStyle-CssClass="textoEmpty"
+                                OnRowDataBound="dgData_RowDataBound">
+                                <Columns>
+                                    <asp:BoundField DataField="FILA_EXCEL" HeaderText="Fila Excel" ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
+                                    <asp:BoundField DataField="rut" HeaderText="RUT" ItemStyle-Font-Bold="true" />
+                                    <asp:BoundField DataField="vrut" HeaderText="DV" ItemStyle-Font-Bold="true" />
+                                    <asp:BoundField DataField="nombre" HeaderText="Trabajador" />
+                                    <asp:BoundField DataField="HEXTRA" HeaderText="Horas Extra" />
+                                    <asp:BoundField DataField="MES_NOMBRE" HeaderText="Mes" />
+                                    <asp:BoundField DataField="ANIO" HeaderText="Año" />
+                                    <asp:BoundField DataField="ESTADO_VALIDACION" HeaderText="Estado" ItemStyle-Font-Bold="true" />
+                                    <asp:BoundField DataField="OBSERVACION" HeaderText="Observación" />
+                                </Columns>
+                                <HeaderStyle CssClass="GridGralHeader" />
+                                <RowStyle CssClass="GridGralRow" />
+                                <AlternatingRowStyle CssClass="GridGralAltRow" />
+                            </asp:GridView>
+                        </div>
+                        <br />
+                        <div class="campo">
+                            <asp:Label ID="lblResultado" runat="server" CssClass="textoNormLeft" />
+                        </div>
+                        <br />
+                        <asp:Panel ID="pnlBtn" runat="server" Visible="false">
+                            <div class="botones-form">
+                                <asp:Button
+                                    ID="btnGuardarHoras"
+                                    runat="server"
+                                    Text="Guardar Horas Extra"
+                                    CssClass="BotonPortalAzul"
+                                    OnClick="btnGuardarHoras_Click"
+                                    OnClientClick="if (!confirm('¿Desea guardar las Horas validadas?')) return false; mostrarSpinner(); return true;" />
+                                <asp:Button ID="btnExportarExcel" runat="server"
+                                    Text="Generar Excel de Resultados"
+                                    CssClass="BotonPortalVerde"
+                                    OnClick="btnExportarExcel_Click" />
+                            </div>
+                        </asp:Panel>
+                    </div>
+                </ContentTemplate>
+            </ajaxToolkit:TabPanel>
         </ajaxToolkit:TabContainer>
         <div id="spinnerCarga" class="spinner-overlay" style="display: none;">
             <div class="spinner"></div>

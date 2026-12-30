@@ -23,7 +23,7 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
         {
             CargarCentrosAdmin();
             CargarFechasBusqueda();
-            mfBuscarHorasExtra();
+            //mfBuscarHorasExtra();
             CargarFechasEditar();
         }
     }
@@ -37,6 +37,7 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
         ddlMes.DataTextField = "MES";
         ddlMes.DataValueField = "IDMES";
         ddlMes.DataBind();
+        ddlMes.Items.Insert(0, new ListItem("-- Todos --", "0"));
         ddlMes.SelectedValue = DateTime.Now.Month.ToString();
 
         //años
@@ -103,9 +104,38 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
     {
         txtBuscarRut.Text = "";
         txtBuscarNombre.Text = "";
-        mfBuscarHorasExtra();
+        CargarCentrosAdmin();
+        CargarFechasBusqueda();
+        CargarFechasEditar();
+        dgHorasExtra.DataSource = null;
+        dgHorasExtra.DataBind();
+        lblMensaje.Text = "";
+        lblMensajeHorasExtra.Text = "";
+        lblResultadoHorasExtra.Text = "";
+        mfLimpiarFormularioHorasExtra();
+    }
+    protected void ddlMesHoras_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        if (!string.IsNullOrEmpty(hdIdUsuario.Value))
+        {
+            // Cambió el período: ya no estamos editando el registro anterior.
+            hdIdHorasExtra.Value = "0";
+            mfCargarDetalleHorasExtra();
+        }
+    }
+
+    protected void ddlAnioHoras_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        if (!string.IsNullOrEmpty(hdIdUsuario.Value))
+        {
+            // Cambió el período: buscar si existe un registro.
+            hdIdHorasExtra.Value = "0";
+            mfCargarDetalleHorasExtra();
+        }
     }
     #endregion
+
+    #region Busqueda
     private void mfBuscarHorasExtra()
     {
         try
@@ -113,6 +143,16 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
             hext.li_coduniop = Convert.ToInt32(ddlCentro.SelectedValue);
             hext.li_mes = Convert.ToInt32(ddlMes.SelectedValue);
             hext.li_anio = Convert.ToInt32(ddlAnio.SelectedValue);
+            hext.li_idusuario_sesion = Convert.ToInt32(Session["user"].ToString());
+
+            if (hext.li_coduniop == 0)
+            {
+                mens.mensaje(Page, "Debe Seleccionar un Centro.");
+                lblMensaje.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Debe Seleccionar un Centro.";
+                dgHorasExtra.DataSource = null;
+                dgHorasExtra.DataBind();
+                return;
+            }
 
             DataSet ds = hext.mfBuscarHorasExtra();
 
@@ -149,12 +189,12 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
             {
                 dgHorasExtra.DataSource = null;
                 dgHorasExtra.DataBind();
-                lblMensaje.Text = "No se encontraron registros.";
+                lblMensaje.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> No se encontraron registros.";
             }
         }
         catch (Exception ex)
         {
-            lblMensaje.Text = "Error al buscar horas extras: " + ex.Message;
+            lblMensaje.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Error al buscar horas extras: " + ex.Message;
         }
     }
 
@@ -188,7 +228,7 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
         {
             if (idHorasExtra == 0)
             {
-                lblMensaje.Text = "Este trabajador todavía no tiene horas extras autorizadas para el período seleccionado.";
+                lblMensaje.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Este trabajador todavía no tiene horas extras autorizadas para el período seleccionado.";
                 return;
             }
 
@@ -202,7 +242,7 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
         {
             if (idHorasExtra == 0)
             {
-                lblMensaje.Text = "No existe un registro de horas extras para anular.";
+                lblMensaje.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> No existe un registro de horas extras para anular.";
                 return;
             }
 
@@ -211,14 +251,14 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
             if (hext.mfEliminarHorasExtra())
             {
                 lblMensaje.ForeColor = System.Drawing.Color.Green;
-                lblMensaje.Text = "Registro de horas extras anulado correctamente.";
+                lblMensaje.Text = "<img src='../../imagenes/check.png' width='16px' height='16px'/> Registro de horas extras anulado correctamente.";
 
                 mfBuscarHorasExtra();
             }
             else
             {
                 lblMensaje.ForeColor = System.Drawing.Color.Red;
-                lblMensaje.Text = "No fue posible anular el registro.";
+                lblMensaje.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> No fue posible anular el registro.";
             }
         }
     }
@@ -251,147 +291,133 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
         // Cambiar a la segunda pestaña
         TC_1.ActiveTabIndex = 1;
     }
-    protected void btnBuscarTrabajador_Click(object sender, EventArgs e)
-    {
-        try
-        {
-            string rutIngresado = txtRutTrabajador.Text.Trim().Replace(".", "").Replace("-", "");
-
-            if (rutIngresado.Length < 2)
-            {
-                lblMensajeHorasExtra.Text = "Ingrese un RUT válido.";
-                lblMensajeHorasExtra.Visible = true;
-                return;
-            }
-
-            string dv = rutIngresado.Substring(rutIngresado.Length - 1).ToUpper();
-            string numero = rutIngresado.Substring(0, rutIngresado.Length - 1);
-
-            int rut;
-
-            if (!int.TryParse(numero, out rut))
-            {
-                lblMensajeHorasExtra.Text = "El RUT ingresado no es válido.";
-                lblMensajeHorasExtra.Visible = true;
-                return;
-            }
-
-            DataSet ds = hext.mfBuscarTrabajadorPorRut(rut, dv);
-
-            if (ds != null && ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
-            {
-                DataRow dr = ds.Tables[0].Rows[0];
-
-                hdIdUsuario.Value = dr["IDUSUARIO"].ToString();
-
-                lblTrabajador.Text = dr["NOMBRE"].ToString();
-                lblCentroTrabajador.Text = dr["CENTRO"].ToString();
-
-                lblMensajeHorasExtra.Visible = false;
-
-                // Consultar si ya tiene horas registradas para el período.
-                mfCargarDetalleHorasExtra();
-            }
-            else
-            {
-                hdIdUsuario.Value = "";
-                hdIdHorasExtra.Value = "";
-
-                lblTrabajador.Text = "Sin trabajador seleccionado";
-                lblCentroTrabajador.Text = "-";
-
-                lblMensajeHorasExtra.Text = "No se encontró un trabajador activo con ese RUT.";
-                lblMensajeHorasExtra.Visible = true;
-            }
-        }
-        catch (Exception ex)
-        {
-            lblMensajeHorasExtra.Text = "Error al buscar trabajador: " + ex.Message;
-            lblMensajeHorasExtra.Visible = true;
-        }
-    }
     private void mfCargarDetalleHorasExtra()
     {
         try
         {
+            hext.li_idhextras = Convert.ToInt32(hdIdHorasExtra.Value);
             hext.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
             hext.li_mes = Convert.ToInt32(ddlMesHoras.SelectedValue);
             hext.li_anio = Convert.ToInt32(ddlAnioHoras.SelectedValue);
 
             DataSet ds = hext.mfBuscarDetalleHorasExtra();
 
-            // Si no existen registros, preparar formulario nuevo.
             if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
             {
                 hdIdHorasExtra.Value = "0";
                 txtHorasAutorizadas.Text = "";
                 lblTituloHorasExtra.Text = "Registrar Horas Extras";
                 btnAnularHorasExtra.Visible = false;
-                lblResultadoHorasExtra.Text = "El trabajador no tiene horas extras asignadas para este período.";
 
+                lblResultadoHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> El trabajador no tiene horas extras asignadas para este período.";
                 return;
             }
 
             DataRow dr = ds.Tables[0].Rows[0];
+
             hdIdHorasExtra.Value = dr["IDHEXTRAS"].ToString();
+
             txtHorasAutorizadas.Text = dr["MONTO"] == DBNull.Value ? "" : dr["MONTO"].ToString();
+
+            ddlMesHoras.SelectedValue = dr["MES"].ToString();
+            ddlAnioHoras.SelectedValue = dr["ANIO"].ToString();
+
             lblTituloHorasExtra.Text = "Editar Horas Extras";
             btnAnularHorasExtra.Visible = true;
             lblResultadoHorasExtra.Text = "";
         }
         catch (Exception ex)
         {
-            lblResultadoHorasExtra.Text = "Error al cargar detalle: " + ex.Message;
+            lblResultadoHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Error al cargar detalle: " + ex.Message;
         }
     }
-    protected void btnGuardarHorasExtra_Click(object sender, EventArgs e)
+    #endregion
+
+    #region Buscar Trabajador
+    protected void btnBuscarTrabajador_Click(object sender, EventArgs e)
     {
         try
         {
-            if (string.IsNullOrEmpty(hdIdUsuario.Value))
+            hdIdUsuario.Value = "";
+            hdIdHorasExtra.Value = "0";
+
+            lblTrabajador.Text = "";
+            lblCentroTrabajador.Text = "";
+            lblMensajeHorasExtra.Text = "";
+
+            if (string.IsNullOrWhiteSpace(txtRutTrabajador.Text))
             {
-                lblResultadoHorasExtra.Text = "Primero debe seleccionar un trabajador.";
+                lblMensajeHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Debe ingresar el RUT del trabajador.";
                 return;
             }
 
-            int horas;
+            // Normalizar RUT.
+            string rutCompleto = txtRutTrabajador.Text.Trim().Replace(".", "").Replace(" ", "").ToUpper();
 
-            if (!int.TryParse(txtHorasAutorizadas.Text.Trim(), out horas) || horas <= 0)
+            string[] partes = rutCompleto.Split('-');
+
+            if (partes.Length != 2)
             {
-                lblResultadoHorasExtra.Text = "Ingrese una cantidad de horas mayor que cero.";
+                lblMensajeHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Ingrese un RUT válido. Ejemplo: 12345678-9.";
                 return;
             }
 
-            hext.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
-            hext.li_mes = Convert.ToInt32(ddlMesHoras.SelectedValue);
-            hext.li_anio = Convert.ToInt32(ddlAnioHoras.SelectedValue);
-            hext.li_monto = horas;
+            int rut;
 
-            if (hext.mfGuardarHorasExtra())
+            if (!int.TryParse(partes[0], out rut))
             {
-                lblResultadoHorasExtra.ForeColor = System.Drawing.Color.Green;
-                lblResultadoHorasExtra.Text = "Horas extras guardadas correctamente.";
+                lblMensajeHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> La parte numérica del RUT no es válida.";
+                return;
+            }
 
-                // Actualizar listado principal.
-                mfBuscarHorasExtra();
-            }
-            else
+            string dvIngresado = partes[1];
+
+            if (dvIngresado.Length != 1)
             {
-                lblResultadoHorasExtra.ForeColor = System.Drawing.Color.Red;
-                lblResultadoHorasExtra.Text = "No fue posible guardar las horas extras.";
+                lblMensajeHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> El dígito verificador no es válido.";
+                return;
             }
+
+            // Validar dígito verificador.
+            string dvCalculado = usr.CalcularDV(rut).ToString().ToUpper();
+
+            if (dvIngresado != dvCalculado)
+            {
+                lblMensajeHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> El RUT ingresado no es válido.";
+                return;
+            }
+
+            // Consultar trabajador.
+            usr.ls_rut = rut.ToString();
+            DataSet ds = usr.ConsultarID();
+            if (ds == null || ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0)
+            {
+                lblMensajeHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> No se encontró un trabajador con ese RUT.";
+                return;
+            }
+
+            DataRow dr = ds.Tables[0].Rows[0];
+            hdIdUsuario.Value = dr["IDUSUARIO"].ToString();
+            txtRutTrabajador.Text = dr["RUT"].ToString() + "-" + dr["DV"].ToString();
+            lblTrabajador.Text = (dr["NOMBRE"].ToString() + " " + dr["AP_PATERNO"].ToString() + " " + dr["AP_MATERNO"].ToString()).Trim();
+
+            lblCentroTrabajador.Text = dr.Table.Columns.Contains("CENTRO") ? dr["CENTRO"].ToString() : "";
+
+            lblMensajeHorasExtra.Text = "";
+
+            // Mantener el mes y año seleccionados en el formulario.
+            mfCargarDetalleHorasExtra();
+            btnBuscarTrabajador.Enabled = false;
+            txtRutTrabajador.Enabled = false;
         }
         catch (Exception ex)
         {
-            lblResultadoHorasExtra.Text = "Error al guardar: " + ex.Message;
+            lblMensajeHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Error al buscar trabajador: " + ex.Message;
         }
     }
-    protected void btnCancelarHorasExtra_Click(object sender, EventArgs e)
-    {
-        mfLimpiarFormularioHorasExtra();
-        TC_1.ActiveTabIndex = 0;
-    }
+    #endregion
 
+    #region Edicion y Guardado
     private void mfLimpiarFormularioHorasExtra()
     {
         hdIdUsuario.Value = "";
@@ -403,13 +429,63 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
         lblTrabajador.Text = "Sin trabajador seleccionado";
         lblCentroTrabajador.Text = "-";
 
-        lblMensajeHorasExtra.Visible = false;
+        lblMensajeHorasExtra.Text = "";
         lblResultadoHorasExtra.Text = "";
 
         lblTituloHorasExtra.Text = "Registrar Horas Extras";
 
         btnAnularHorasExtra.Visible = false;
+        btnBuscarTrabajador.Enabled = true;
+        txtRutTrabajador.Enabled = true;
     }
+    protected void btnGuardarHorasExtra_Click(object sender, EventArgs e)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(hdIdUsuario.Value))
+            {
+                lblResultadoHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Primero debe seleccionar un trabajador.";
+                return;
+            }
+
+            int horas;
+
+            if (!int.TryParse(txtHorasAutorizadas.Text.Trim(), out horas) || horas <= 0)
+            {
+                lblResultadoHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Ingrese una cantidad de horas mayor que cero.";
+                return;
+            }
+
+            hext.li_idusuario = Convert.ToInt32(hdIdUsuario.Value);
+            hext.li_mes = Convert.ToInt32(ddlMesHoras.SelectedValue);
+            hext.li_anio = Convert.ToInt32(ddlAnioHoras.SelectedValue);
+            hext.li_monto = horas;
+
+            if (hext.mfGuardarHorasExtra())
+            {
+                lblResultadoHorasExtra.ForeColor = System.Drawing.Color.Green;
+                lblResultadoHorasExtra.Text = "<img src='../../imagenes/check.png' width='16px' height='16px'/> Horas extras guardadas correctamente.";
+
+                // Actualizar listado principal.
+                mfBuscarHorasExtra();
+            }
+            else
+            {
+                lblResultadoHorasExtra.ForeColor = System.Drawing.Color.Red;
+                lblResultadoHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> No fue posible guardar las horas extras.";
+            }
+        }
+        catch (Exception ex)
+        {
+            lblResultadoHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Error al guardar: " + ex.Message;
+        }
+    }
+    protected void btnCancelarHorasExtra_Click(object sender, EventArgs e)
+    {
+        mfLimpiarFormularioHorasExtra();
+        TC_1.ActiveTabIndex = 0;
+    }
+
 
     protected void btnAnularHorasExtra_Click(object sender, EventArgs e)
     {
@@ -418,7 +494,7 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
             if (string.IsNullOrEmpty(hdIdHorasExtra.Value) ||
                 hdIdHorasExtra.Value == "0")
             {
-                lblResultadoHorasExtra.Text = "No existe un registro para anular.";
+                lblResultadoHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> No existe un registro para anular.";
                 return;
             }
 
@@ -433,12 +509,41 @@ public partial class contenido_GestionRRHH_GestionHorasExtra : System.Web.UI.Pag
             }
             else
             {
-                lblResultadoHorasExtra.Text = "No fue posible anular el registro.";
+                lblResultadoHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> No fue posible anular el registro.";
             }
         }
         catch (Exception ex)
         {
-            lblResultadoHorasExtra.Text = "Error al anular: " + ex.Message;
+            lblResultadoHorasExtra.Text = "<img src='../../imagenes/exclam.png' width='16px' height='16px'/> Error al anular: " + ex.Message;
         }
     }
+    #endregion
+    #region Importar Excel
+    protected void btnCargar_Click(object sender, EventArgs e)
+    {
+
+    }
+
+    protected void btnGuardarHoras_Click(object sender, EventArgs e)
+    {
+
+    }
+
+
+    protected void dgData_RowDataBound(object sender, GridViewRowEventArgs e)
+    {
+
+    }
+    #endregion
+    #region Exportar excel
+    protected void btnExportarExcel_Click(object sender, EventArgs e)
+    {
+
+    }
+
+    protected void btnPlantilla_Click(object sender, EventArgs e)
+    {
+
+    }
+    #endregion
 }
