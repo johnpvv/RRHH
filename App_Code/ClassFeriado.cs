@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Data;
 /// <summary>
-/// Descripción breve de ClassFeriado
+/// Clase que oermite editar los datos de la tabla feriados del sistema
 /// </summary>
 public class ClassFeriado
 {

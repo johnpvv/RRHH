@@ -5,7 +5,7 @@ using System.Linq;
 using System.Web;
 
 /// <summary>
-/// Descripción breve de ClassHorarios
+/// Clase que permite manipular los horarios de los turnos, dentro del sistema, y la tabla horarios (TG_HORAS)
 /// </summary>
 public class ClassHorarios
 {

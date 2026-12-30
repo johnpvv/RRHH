@@ -5,7 +5,7 @@ using System.Data.SqlClient;
 using System.Linq;
 
 /// <summary>
-/// Descripción breve de ClassReloj
+/// Clase que permite revisar y consultar los datos desde los relojes, y realizar operaciones y calculos sobre los datos
 /// </summary>
 public class ClassReloj
 {
