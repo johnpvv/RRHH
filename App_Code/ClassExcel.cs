@@ -136,6 +136,58 @@ public class ClassExcel
         }
         return mayor + 1;
     }
+    // CONVERTIR FECHAS EXCEL
+    private bool ConvertirFechaExcel(object valor, out DateTime fecha)
+    {
+        fecha = DateTime.MinValue;
+
+        if (valor == null || valor == DBNull.Value)
+            return false;
+
+        string texto = valor.ToString().Trim();
+
+        if (string.IsNullOrEmpty(texto))
+            return false;
+
+        string[] formatos = {
+            "dd-MM-yyyy",
+            "d-M-yyyy",
+            "dd/MM/yyyy",
+            "d/M/yyyy",
+            "yyyy-MM-dd"
+        };
+
+        if (DateTime.TryParseExact(
+            texto,
+            formatos,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None,
+            out fecha))
+        {
+            return true;
+        }
+
+        // Fecha almacenada como número de serie Excel
+        double numero;
+
+        if (double.TryParse(
+            texto,
+            System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out numero))
+        {
+            try
+            {
+                fecha = DateTime.FromOADate(numero);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+        return false;
+    }
     #endregion
 
     #region Validar Excel Turnos
@@ -544,58 +596,115 @@ public class ClassExcel
         }
     }
 
-    // CONVERTIR FECHAS EXCEL
-    private bool ConvertirFechaExcel(object valor, out DateTime fecha)
+    #endregion
+
+    #region  Validar Excel Horas Extra
+    public List<string> mfValidarDatosHorasExtra(DataTable dt)
     {
-        fecha = DateTime.MinValue;
-
-        if (valor == null || valor == DBNull.Value)
-            return false;
-
-        string texto = valor.ToString().Trim();
-
-        if (string.IsNullOrEmpty(texto))
-            return false;
-
-        string[] formatos = {
-            "dd-MM-yyyy",
-            "d-M-yyyy",
-            "dd/MM/yyyy",
-            "d/M/yyyy",
-            "yyyy-MM-dd"
-        };
-
-        if (DateTime.TryParseExact(
-            texto,
-            formatos,
-            System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.None,
-            out fecha))
+        List<string> errores = new List<string>();
+        // Controlar duplicados dentro del mismo Excel.
+        HashSet<string> registros = new HashSet<string>();
+        foreach (DataRow fila in dt.Rows)
         {
-            return true;
-        }
+            List<string> observaciones = new List<string>();
 
-        // Fecha almacenada como número de serie Excel
-        double numero;
+            int rut = 0;
+            int diurnas = 0;
+            int festivas = 0;
+            int mes = 0;
+            int anio = 0;
 
-        if (double.TryParse(
-            texto,
-            System.Globalization.NumberStyles.Any,
-            System.Globalization.CultureInfo.InvariantCulture,
-            out numero))
-        {
-            try
+            string dv = Convert.ToString(fila["DV"]).Trim().ToUpper();
+
+            // RUT
+            if (!int.TryParse(Convert.ToString(fila["RUT"]), out rut) || rut <= 0)
             {
-                fecha = DateTime.FromOADate(numero);
-                return true;
+                observaciones.Add("RUT inválido.");
             }
-            catch
+            else
             {
-                return false;
+                string dvCalculado = usr.CalcularDV(rut).ToString().ToUpper();
+
+                if (dv != dvCalculado)
+                    observaciones.Add("Dígito verificador incorrecto.");
+            }
+
+            // Horas diurnas
+            if (!int.TryParse(Convert.ToString(fila["HEXT_DIURNA"]), out diurnas))
+                observaciones.Add("Horas diurnas inválidas.");
+
+            // Horas festivas
+            if (!int.TryParse(Convert.ToString(fila["HEXT_FESTIVA"]), out festivas))
+                observaciones.Add("Horas festivas inválidas.");
+
+            if (diurnas < 0 || festivas < 0)
+                observaciones.Add("Las horas no pueden ser negativas.");
+
+            if (diurnas == 0 && festivas == 0)
+                observaciones.Add("Debe ingresar horas diurnas o festivas.");
+
+            // Mes
+            if (!int.TryParse(Convert.ToString(fila["MES"]), out mes) || mes < 1 || mes > 12)
+            {
+                observaciones.Add("Mes inválido. Debe estar entre 1 y 12.");
+            }
+            else
+            {
+                string[] meses = {
+                "", "Enero", "Febrero", "Marzo", "Abril",
+                "Mayo", "Junio", "Julio", "Agosto",
+                "Septiembre", "Octubre", "Noviembre", "Diciembre"
+            };
+
+                fila["MES_NOMBRE"] = meses[mes];
+            }
+
+            // Año
+            if (!int.TryParse(Convert.ToString(fila["ANIO"]), out anio) ||
+                anio < 2000 || anio > 2100)
+            {
+                observaciones.Add("Año inválido.");
+            }
+
+            // Duplicado dentro del archivo.
+            if (rut > 0 && mes >= 1 && mes <= 12 && anio > 0)
+            {
+                string clave = rut + "-" + dv + "-" + mes + "-" + anio;
+
+                if (!registros.Add(clave))
+                    observaciones.Add("Trabajador duplicado para el mismo mes y año en el Excel.");
+            }
+
+            if (observaciones.Count > 0)
+            {
+                fila["ESTADO_VALIDACION"] = "ERROR";
+                fila["OBSERVACION"] = string.Join(" ", observaciones);
+
+                errores.Add("Fila " + fila["FILA_EXCEL"] + ": " + fila["OBSERVACION"]);
             }
         }
-        return false;
+        return errores;
     }
+    public void mfAgregarColumnasAuxiliaresHoras(DataTable dt)
+    {
+        dt.Columns.Add("FILA_EXCEL", typeof(int));
+        dt.Columns.Add("IDUSUARIO", typeof(int));
+        dt.Columns.Add("IDHEXTRAS", typeof(int));
+        dt.Columns.Add("MES_NOMBRE", typeof(string));
+        dt.Columns.Add("ESTADO_VALIDACION", typeof(string));
+        dt.Columns.Add("OBSERVACION", typeof(string));
 
+        int filaExcel = 2;
+
+        foreach (DataRow fila in dt.Rows)
+        {
+            fila["FILA_EXCEL"] = filaExcel++;
+            fila["IDUSUARIO"] = 0;
+            fila["IDHEXTRAS"] = 0;
+            fila["MES_NOMBRE"] = "";
+            fila["ESTADO_VALIDACION"] = "PENDIENTE BD";
+            fila["OBSERVACION"] = "";
+        }
+    }
     #endregion
 }

@@ -98,13 +98,13 @@
                                 <label>RUT trabajador:</label>
                                 <asp:TextBox ID="txtBuscarRut" runat="server"
                                     CssClass="form-control"
-                                    Width="150px"
+                                    Width="150px" TextMode="Search"
                                     MaxLength="20" />
                             </div>
                             <div class="campo">
                                 <label>Nombre trabajador:</label>
                                 <asp:TextBox ID="txtBuscarNombre" runat="server"
-                                    CssClass="form-control"
+                                    CssClass="form-control" TextMode="Search"
                                     Width="220px" />
                             </div>
                         </div>
@@ -140,19 +140,13 @@
                                 EmptyDataText="No se encontraron trabajadores para los filtros seleccionados."
                                 OnRowCommand="dgHorasExtra_RowCommand">
                                 <Columns>
-                                    <asp:BoundField DataField="RUT"
-                                        HeaderText="RUT" ItemStyle-Font-Bold="true" />
-                                    <asp:BoundField DataField="NOMBRE"
-                                        HeaderText="Trabajador" />
-                                    <asp:BoundField DataField="CENTROS"
-                                        HeaderText="Centros / Unidades" />
-                                    <asp:BoundField DataField="MES_NOMBRE"
-                                        HeaderText="Mes" />
-                                    <asp:BoundField DataField="ANIO"
-                                        HeaderText="Año" />
-                                    <asp:BoundField DataField="HORAS_AUTORIZADAS"
-                                        HeaderText="Horas autorizadas"
-                                        ItemStyle-HorizontalAlign="Center" />
+                                    <asp:BoundField DataField="RUT" HeaderText="RUT" ItemStyle-Font-Bold="true" />
+                                    <asp:BoundField DataField="NOMBRE" HeaderText="Trabajador" />
+                                    <asp:BoundField DataField="CENTROS" HeaderText="Centros / Unidades" />
+                                    <asp:BoundField DataField="MES_NOMBRE" HeaderText="Mes" />
+                                    <asp:BoundField DataField="ANIO" HeaderText="Año" />
+                                    <asp:BoundField DataField="HEXT_DIURNA" HeaderText="Horas Diurnas" ItemStyle-HorizontalAlign="Center" />
+                                    <asp:BoundField DataField="HEXT_FESTIVA" HeaderText="Horas Festivas" ItemStyle-HorizontalAlign="Center" />
                                     <asp:TemplateField HeaderText="Acciones">
                                         <ItemTemplate>
                                             <asp:ImageButton ID="btnEditar" runat="server"
@@ -247,12 +241,21 @@
                                     </asp:DropDownList>
                                 </div>
                                 <div class="campo">
-                                    <label>Horas extras autorizadas:</label>
-                                    <asp:TextBox ID="txtHorasAutorizadas" runat="server"
+                                    <label>Horas extras Diurnas autorizadas:</label>
+                                    <asp:TextBox ID="txtHorasDiurnas" runat="server"
                                         CssClass="form-control"
                                         Width="100px"
                                         TextMode="Number"
-                                        min="1"
+                                        min="0"
+                                        MaxLength="5" />
+                                </div>
+                                <div class="campo">
+                                    <label>Horas extras Festivas autorizadas:</label>
+                                    <asp:TextBox ID="txtHorasFestivas" runat="server"
+                                        CssClass="form-control"
+                                        Width="100px"
+                                        TextMode="Number"
+                                        min="0"
                                         MaxLength="5" />
                                 </div>
                                 <div class="campo">
@@ -266,7 +269,7 @@
                                 Text="Guardar Horas Extras"
                                 CssClass="BotonPortalVerde"
                                 OnClick="btnGuardarHorasExtra_Click"
-                                OnClientClick="mostrarSpinner();" />
+                                OnClientClick="return validarHorasAntesDeGuardar();" />
                             <asp:Button ID="btnCancelarHorasExtra" runat="server"
                                 Text="Cancelar"
                                 CssClass="BotonPortalGris"
@@ -289,6 +292,9 @@
                     <div class="bloque">
                         <div class="titulo-seccion">
                             Gestión Horas Extra Excel
+                        </div>
+                        <div style="margin-top: 30px; margin-left:10px;">
+                            <label><b>Nota: Solo se cargarán los trabajadores que sean de su mismo Centro, o Centros asociados.</b></label>
                         </div>
                         <div class="filtros-grid">
                             <div class="campo" style="grid-column: 1 / -1;">
@@ -318,7 +324,7 @@
                                 CssClass="BotonPortalAmarillo"
                                 OnClick="btnPlantilla_Click" />
                         </div>
-                        <div style="margin-top: 30px;">
+                        <div style="margin-top: 30px; margin-left:10px;">
                             <asp:Label ID="lbMensaje" runat="server" CssClass="textoNormLeft" ForeColor="Red" />
                         </div>
                         <div class="campo">
@@ -334,10 +340,11 @@
                                 OnRowDataBound="dgData_RowDataBound">
                                 <Columns>
                                     <asp:BoundField DataField="FILA_EXCEL" HeaderText="Fila Excel" ItemStyle-HorizontalAlign="Center" HeaderStyle-HorizontalAlign="Center" />
-                                    <asp:BoundField DataField="rut" HeaderText="RUT" ItemStyle-Font-Bold="true" />
-                                    <asp:BoundField DataField="vrut" HeaderText="DV" ItemStyle-Font-Bold="true" />
-                                    <asp:BoundField DataField="nombre" HeaderText="Trabajador" />
-                                    <asp:BoundField DataField="HEXTRA" HeaderText="Horas Extra" />
+                                    <asp:BoundField DataField="RUT" HeaderText="RUT" ItemStyle-Font-Bold="true" />
+                                    <asp:BoundField DataField="DV" HeaderText="DV" ItemStyle-Font-Bold="true" />
+                                    <asp:BoundField DataField="NOMBRE" HeaderText="Trabajador" />
+                                    <asp:BoundField DataField="HEXT_DIURNA" HeaderText="Horas Extra Diurnas" />
+                                    <asp:BoundField DataField="HEXT_FESTIVA" HeaderText="Horas Extra Festivas" />
                                     <asp:BoundField DataField="MES_NOMBRE" HeaderText="Mes" />
                                     <asp:BoundField DataField="ANIO" HeaderText="Año" />
                                     <asp:BoundField DataField="ESTADO_VALIDACION" HeaderText="Estado" ItemStyle-Font-Bold="true" />
@@ -349,7 +356,7 @@
                             </asp:GridView>
                         </div>
                         <br />
-                        <div class="campo">
+                        <div style="margin-top: 30px; margin-left:10px;">
                             <asp:Label ID="lblResultado" runat="server" CssClass="textoNormLeft" />
                         </div>
                         <br />
@@ -380,4 +387,31 @@
         </div>
     </form>
 </body>
+<script type="text/javascript">
+    function validarHorasAntesDeGuardar() {
+        var diurnas = document.getElementById('<%= txtHorasDiurnas.ClientID %>').value;
+        var festivas = document.getElementById('<%= txtHorasFestivas.ClientID %>').value;
+
+        diurnas = parseInt(diurnas, 10);
+        festivas = parseInt(festivas, 10);
+
+        if (isNaN(diurnas) || isNaN(festivas)) {
+            alert('Ingrese cantidades válidas para ambos tipos de horas.');
+            return false;
+        }
+
+        if (diurnas < 0 || festivas < 0) {
+            alert('Las horas no pueden ser negativas.');
+            return false;
+        }
+
+        if (diurnas === 0 && festivas === 0) {
+            alert('Debe ingresar al menos una hora diurna o festiva.');
+            return false;
+        }
+        // Solo si todo está correcto mostramos el spinner.
+        mostrarSpinner();
+        return true;
+    }
+</script>
 </html>

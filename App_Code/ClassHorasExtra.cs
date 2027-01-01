@@ -18,13 +18,15 @@ public class ClassHorasExtra
     public int li_idusuario { get; set; }
     public int li_coduniop { get; set; }
     public int li_monto { get; set; }
+    public int li_hext_diurna { get; set; }
+    public int li_hext_festiva { get; set; }
     public int li_mes { get; set; }
     public int li_anio { get; set; }
     public int li_idusuario_sesion { get; set; }
     // CONTROL DE ERRORES
     public string ls_mensaje { get; set; }
     public bool lb_error { get; set; }
-    
+
 
 
     // MÉTODO GENERAL PARA EJECUTAR PROCEDIMIENTOS
@@ -87,46 +89,6 @@ public class ClassHorasExtra
             }
         );
     }
-    //buscar por detalla de trabajador
-    //public DataSet mfBuscarDetalleHorasExtra()
-    //{
-    //    SqlConnection cn = null;
-
-    //    try
-    //    {
-    //        cn = bd.fnGetConn();
-
-    //        using (SqlCommand cmd = new SqlCommand(@"
-    //        SELECT
-    //            IDHEXTRAS,
-    //            IDUSUARIO,
-    //            MONTO,
-    //            MES,
-    //            ANIO,
-    //            F_H_CREACION
-    //        FROM dbo.M_HORAS_EXTRAS
-    //        WHERE IDUSUARIO = @IDUSUARIO AND MES = @MES AND ANIO = @ANIO AND IDESTADO = 1", cn))
-    //        {
-    //            cmd.Parameters.Add("@IDUSUARIO", SqlDbType.Int).Value = li_idusuario;
-    //            cmd.Parameters.Add("@MES", SqlDbType.Int).Value = li_mes;
-    //            cmd.Parameters.Add("@ANIO", SqlDbType.Int).Value = li_anio;
-
-    //            DataSet ds = new DataSet();
-
-    //            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
-    //            {
-    //                da.Fill(ds);
-    //            }
-
-    //            return ds;
-    //        }
-    //    }
-    //    finally
-    //    {
-    //        if (cn != null && cn.State != ConnectionState.Closed)
-    //            cn.Close();
-    //    }
-    //}
     public DataSet mfBuscarDetalleHorasExtra()
     {
         SqlConnection cn = null;
@@ -140,6 +102,8 @@ public class ClassHorasExtra
                 IDHEXTRAS,
                 IDUSUARIO,
                 MONTO,
+                HEXT_DIURNA,
+                HEXT_FESTIVA,
                 MES,
                 ANIO,
                 F_H_CREACION
@@ -176,7 +140,7 @@ public class ClassHorasExtra
                 cn.Close();
         }
     }
-    //editar o guardar horas extras
+    //editar o guardar horas extras    
     public bool mfGuardarHorasExtra()
     {
         SqlConnection cn = null;
@@ -184,45 +148,69 @@ public class ClassHorasExtra
         try
         {
             cn = bd.fnGetConn();
+
             using (SqlCommand cmd = new SqlCommand(@"
             SET XACT_ABORT ON;
             BEGIN TRANSACTION;
 
-            IF EXISTS (
-                SELECT 1
-                FROM dbo.M_HORAS_EXTRAS
-                WHERE IDUSUARIO = @IDUSUARIO AND MES = @MES AND ANIO = @ANIO AND IDESTADO = 1
-            )
+            IF @IDHEXTRAS > 0
             BEGIN
                 UPDATE dbo.M_HORAS_EXTRAS
-                SET MONTO = @MONTO
-                WHERE IDUSUARIO = @IDUSUARIO AND MES = @MES AND ANIO = @ANIO AND IDESTADO = 1;
+                SET
+                    HEXT_DIURNA = @HEXT_DIURNA,
+                    HEXT_FESTIVA = @HEXT_FESTIVA
+                WHERE IDHEXTRAS = @IDHEXTRAS
+                  AND IDUSUARIO = @IDUSUARIO
+                  AND IDESTADO = 1;
+
+                IF @@ROWCOUNT = 0
+                    THROW 50001, 'No se encontró el registro de horas extras que desea modificar.', 1;
             END
             ELSE
             BEGIN
-                INSERT INTO dbo.M_HORAS_EXTRAS
+                IF EXISTS
                 (
-                    IDUSUARIO,
-                    F_H_CREACION,
-                    MONTO,
-                    MES,
-                    ANIO,
-                    IDESTADO
+                    SELECT 1
+                    FROM dbo.M_HORAS_EXTRAS
+                    WHERE IDUSUARIO = @IDUSUARIO AND MES = @MES AND ANIO = @ANIO AND IDESTADO = 1
                 )
-                VALUES
-                (
-                    @IDUSUARIO,
-                    GETDATE(),
-                    @MONTO,
-                    @MES,
-                    @ANIO,
-                    1
-                );
+                BEGIN
+                    UPDATE dbo.M_HORAS_EXTRAS
+                    SET
+                        HEXT_DIURNA = @HEXT_DIURNA,
+                        HEXT_FESTIVA = @HEXT_FESTIVA
+                    WHERE IDUSUARIO = @IDUSUARIO AND MES = @MES AND ANIO = @ANIO AND IDESTADO = 1;
+                END
+                ELSE
+                BEGIN
+                    INSERT INTO dbo.M_HORAS_EXTRAS
+                    (
+                        IDUSUARIO,
+                        F_H_CREACION,
+                        HEXT_DIURNA,
+                        HEXT_FESTIVA,
+                        MES,
+                        ANIO,
+                        IDESTADO
+                    )
+                    VALUES
+                    (
+                        @IDUSUARIO,
+                        GETDATE(),
+                        @HEXT_DIURNA,
+                        @HEXT_FESTIVA,
+                        @MES,
+                        @ANIO,
+                        1
+                    );
+                END
             END
             COMMIT TRANSACTION;", cn))
             {
+                cmd.Parameters.Add("@IDHEXTRAS", SqlDbType.Int).Value = li_idhextras;
                 cmd.Parameters.Add("@IDUSUARIO", SqlDbType.Int).Value = li_idusuario;
-                cmd.Parameters.Add("@MONTO", SqlDbType.Int).Value = li_monto;
+                cmd.Parameters.Add("@HEXT_DIURNA", SqlDbType.Int).Value = li_hext_diurna;
+                cmd.Parameters.Add("@HEXT_FESTIVA", SqlDbType.Int).Value = li_hext_festiva;
                 cmd.Parameters.Add("@MES", SqlDbType.Int).Value = li_mes;
                 cmd.Parameters.Add("@ANIO", SqlDbType.Int).Value = li_anio;
 
@@ -230,6 +218,7 @@ public class ClassHorasExtra
                     cn.Open();
 
                 cmd.ExecuteNonQuery();
+
                 return true;
             }
         }
@@ -239,6 +228,7 @@ public class ClassHorasExtra
                 cn.Close();
         }
     }
+
     //eliminar horas extras
     public bool mfEliminarHorasExtra()
     {
@@ -323,4 +313,217 @@ public class ClassHorasExtra
                 cn.Close();
         }
     }
+    #region Carga Excel masivo
+    public void ValidarFilaHorasExtraExcel(DataRow fila)
+    {
+        SqlConnection cn = null;
+
+        try
+        {
+            int rut;
+            int mes;
+            int anio;
+            int diurnas;
+            int festivas;
+
+            string dv = Convert.ToString(fila["DV"]).Trim().ToUpper();
+
+            // Validar datos numéricos
+            if (!int.TryParse(Convert.ToString(fila["RUT"]), out rut) ||
+                !int.TryParse(Convert.ToString(fila["MES"]), out mes) ||
+                !int.TryParse(Convert.ToString(fila["ANIO"]), out anio) ||
+                !int.TryParse(Convert.ToString(fila["HEXT_DIURNA"]), out diurnas) ||
+                !int.TryParse(Convert.ToString(fila["HEXT_FESTIVA"]), out festivas))
+            {
+                fila["ESTADO_VALIDACION"] = "ERROR";
+                fila["OBSERVACION"] = "Existen valores numéricos inválidos.";
+                return;
+            }
+
+            if (li_idusuario_sesion <= 0)
+            {
+                fila["ESTADO_VALIDACION"] = "ERROR";
+                fila["OBSERVACION"] = "No se identificó al administrador conectado.";
+                return;
+            }
+
+            cn = bd.fnGetConn();
+
+            using (SqlCommand cmd = new SqlCommand(@"
+            ;WITH CENTROS_USUARIO AS
+            (
+                SELECT CODUNIOP
+                FROM dbo.M_USUARIOS
+                WHERE IDUSUARIO = @IDUSUARIO_SESION
+                  AND CODUNIOP IS NOT NULL
+
+                UNION
+
+                SELECT CODUNIOP
+                FROM dbo.M_USER_UNIDAD
+                WHERE IDUSUARIO = @IDUSUARIO_SESION
+                  AND IDESTADO = 1
+            )
+            SELECT TOP 1
+                U.IDUSUARIO,
+                H.IDHEXTRAS
+            FROM dbo.M_USUARIOS U
+            LEFT JOIN dbo.M_HORAS_EXTRAS H
+                ON H.IDUSUARIO = U.IDUSUARIO
+               AND H.MES = @MES
+               AND H.ANIO = @ANIO
+               AND H.IDESTADO = 1
+            WHERE U.RUT = @RUT
+              AND U.DV = @DV
+              AND U.IDESTADO = 1
+              AND EXISTS
+              (
+                  SELECT 1
+                  FROM CENTROS_USUARIO CU
+                  WHERE
+                  (
+                      U.CODUNIOP = CU.CODUNIOP
+                      OR EXISTS
+                      (
+                          SELECT 1
+                          FROM dbo.M_USER_UNIDAD UT
+                          WHERE UT.IDUSUARIO = U.IDUSUARIO
+                            AND UT.CODUNIOP = CU.CODUNIOP
+                            AND UT.IDESTADO = 1
+                      )
+                  ));", cn))
+            {
+                cmd.Parameters.Add("@IDUSUARIO_SESION", SqlDbType.Int).Value = li_idusuario_sesion;
+                cmd.Parameters.Add("@RUT", SqlDbType.Int).Value = rut;
+                cmd.Parameters.Add("@DV", SqlDbType.Char, 1).Value = dv;
+                cmd.Parameters.Add("@MES", SqlDbType.Int).Value = mes;
+                cmd.Parameters.Add("@ANIO", SqlDbType.Int).Value = anio;
+
+                if (cn.State != ConnectionState.Open)
+                    cn.Open();
+
+                using (SqlDataReader dr = cmd.ExecuteReader())
+                {
+                    if (!dr.Read())
+                    {
+                        fila["ESTADO_VALIDACION"] = "ERROR";
+                        fila["OBSERVACION"] = "Trabajador no encontrado, inactivo o fuera de los centros autorizados.";
+                        return;
+                    }
+
+                    li_idusuario = Convert.ToInt32(dr["IDUSUARIO"]);
+                    int idHoras = dr["IDHEXTRAS"] == DBNull.Value ? 0 : Convert.ToInt32(dr["IDHEXTRAS"]);
+                    fila["IDUSUARIO"] = li_idusuario;
+                    fila["IDHEXTRAS"] = idHoras;
+                    fila["ESTADO_VALIDACION"] = "VALIDADO";
+                    fila["OBSERVACION"] = idHoras > 0 ? "Registro existente. Se actualizarán las horas del período." : "Nuevo registro. Listo para guardar.";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            fila["ESTADO_VALIDACION"] = "ERROR";
+            fila["OBSERVACION"] = "Error al validar en BD: " + ex.Message;
+        }
+        finally
+        {
+            if (cn != null && cn.State != ConnectionState.Closed)
+                cn.Close();
+        }
+    }
+    public int mfGuardarHorasExtraExcel()
+    {
+        SqlConnection cn = null;
+        try
+        {
+            cn = bd.fnGetConn();
+
+            using (SqlCommand cmd = new SqlCommand(@"
+            SET XACT_ABORT ON;
+            DECLARE @IDRESULTADO INT;
+            BEGIN TRANSACTION;
+            -- Si viene un ID, actualizamos ese registro.
+            IF @IDHEXTRAS > 0
+            BEGIN
+                UPDATE dbo.M_HORAS_EXTRAS
+                SET
+                    HEXT_DIURNA = @HEXT_DIURNA,
+                    HEXT_FESTIVA = @HEXT_FESTIVA
+                WHERE IDHEXTRAS = @IDHEXTRAS
+                  AND IDUSUARIO = @IDUSUARIO
+                  AND MES = @MES
+                  AND ANIO = @ANIO
+                  AND IDESTADO = 1;
+
+                IF @@ROWCOUNT = 0
+                    THROW 50001, 'El registro a actualizar ya no existe o fue anulado.', 1;
+
+                SET @IDRESULTADO = @IDHEXTRAS;
+            END
+            ELSE
+            BEGIN
+                -- Buscar registro activo existente.
+                SELECT @IDRESULTADO = IDHEXTRAS
+                FROM dbo.M_HORAS_EXTRAS WITH (UPDLOCK, HOLDLOCK)
+                WHERE IDUSUARIO = @IDUSUARIO
+                  AND MES = @MES
+                  AND ANIO = @ANIO
+                  AND IDESTADO = 1;
+
+                IF @IDRESULTADO IS NOT NULL
+                BEGIN
+                    UPDATE dbo.M_HORAS_EXTRAS
+                    SET
+                        HEXT_DIURNA = @HEXT_DIURNA,
+                        HEXT_FESTIVA = @HEXT_FESTIVA
+                    WHERE IDHEXTRAS = @IDRESULTADO;
+                END
+                ELSE
+                BEGIN
+                    INSERT INTO dbo.M_HORAS_EXTRAS
+                    (
+                        IDUSUARIO,
+                        F_H_CREACION,
+                        HEXT_DIURNA,
+                        HEXT_FESTIVA,
+                        MES,
+                        ANIO,
+                        IDESTADO
+                    )
+                    VALUES
+                    (
+                        @IDUSUARIO,
+                        GETDATE(),
+                        @HEXT_DIURNA,
+                        @HEXT_FESTIVA,
+                        @MES,
+                        @ANIO,
+                        1
+                    );
+                    SET @IDRESULTADO = CONVERT(INT, SCOPE_IDENTITY());
+                END
+            END
+            COMMIT TRANSACTION;
+            SELECT @IDRESULTADO AS IDHEXTRAS;", cn))
+            {
+                cmd.Parameters.Add("@IDHEXTRAS", SqlDbType.Int).Value = li_idhextras;
+                cmd.Parameters.Add("@IDUSUARIO", SqlDbType.Int).Value = li_idusuario;
+                cmd.Parameters.Add("@HEXT_DIURNA", SqlDbType.Int).Value = li_hext_diurna;
+                cmd.Parameters.Add("@HEXT_FESTIVA", SqlDbType.Int).Value = li_hext_festiva;
+                cmd.Parameters.Add("@MES", SqlDbType.Int).Value = li_mes;
+                cmd.Parameters.Add("@ANIO", SqlDbType.Int).Value = li_anio;
+
+                if (cn.State != ConnectionState.Open)
+                    cn.Open();
+
+                return Convert.ToInt32(cmd.ExecuteScalar());
+            }
+        }
+        finally
+        {
+            if (cn != null && cn.State != ConnectionState.Closed)
+                cn.Close();
+        }
+    }
+    #endregion
 }

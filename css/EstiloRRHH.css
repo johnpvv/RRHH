@@ -505,6 +505,24 @@
     box-shadow: 0 2px 8px rgba(0,0,0,.05);
 }
 
+.form-label {
+    width: 100%;
+    max-width: 500px;
+    padding-left: 10px;
+    padding-bottom:4px;
+    padding-right:10px;
+    padding-top:4px;
+    border: 1px solid #cfd8dc;
+    font-family: Arial, Helvetica, sans-serif;
+    border-radius: 7px;
+    background: #fafafa;
+    color: #333333;
+    font-size: 16px;
+    font-weight: bold;
+    transition: all .2s ease;
+    box-sizing: border-box;
+}
+
 .form-control {
     width: 100%;
     max-width: 500px;
@@ -572,6 +590,7 @@
     font-weight: bold;
     border-radius: 6px 6px 0 0;
 }
+
 .subtitulo-seccion-violeta {
     background: #930c90;
     font-family: Arial, Helvetica, sans-serif;
@@ -1029,7 +1048,7 @@
         gap: 12px;
         padding: 12px 3px;
         font-family: Arial, Helvetica, sans-serif;
-        font-size:12px;
+        font-size: 12px;
     }
 
 .resumen-horas > div {
